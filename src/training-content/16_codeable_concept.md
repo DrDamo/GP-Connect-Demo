@@ -1,6 +1,6 @@
 # 16. CodeableConcept — GP Connect Implementation
 
-**Source:** https://simplifier.net/guide/gpconnect-data-model/Home/Build/Codeable-Concept?version=current
+**Source:** https://simplifier.net/guide/gpconnect-data-model/Home/Build/Codeable-Concept
 
 ---
 
@@ -56,6 +56,16 @@ NHS Digital extends the base CodeableConcept with `Extension-coding-sctdescid` t
 
 ---
 
+## When to Populate Each Element
+
+- Populate a SNOMED CT `coding` only if a SNOMED CT concept ID is stored for the item. A non-SNOMED `coding` is populated for each other code held, including one entry per translation.
+- The sending system determines the current preferred term for `display`, because preferred terms change over time.
+- Where the text shown to the user when they recorded the item is not identical to the code's term, that text must be carried: in `descriptionDisplay` on the user-selected coding where a description ID exists, otherwise in `text`.
+- `coding.version` is not used for SNOMED CT.
+- The guidance spells the extension name inconsistently (`Extension-coding-sctdescid`, `Extension-codingsctdescid`, `Extensioncoding-sctdescid`), and real suppliers use both the `fhir.hl7.org.uk` and `fhir.nhs.uk` hosts. A consumer should be tolerant of these.
+
+---
+
 ## Sending dm+d Codes
 
 dm+d codes from TRUD XML resources do not contain description IDs — do not populate `descriptionId`. Where available, include it.
@@ -76,6 +86,8 @@ dm+d codes from TRUD XML resources do not contain description IDs — do not pop
 ---
 
 ## Sending a SNOMED CT Concept with Preferred Term
+
+`descriptionId`, `code` and `system` must be populated. `descriptionDisplay` is not needed, because it would repeat `display`.
 
 ```json
 {
@@ -122,11 +134,21 @@ When the description ID maps to a synonym rather than the preferred term, popula
 
 ---
 
-## Description ID: UK Edition vs Non-UK Edition Extensions
+## Concept with an Unknown Coding System and Code
+
+In the exceptional case that the code is unknown, send `text` with no `coding`:
+
+```json
+{ "code": { "text": "Myocardial infarction" } }
+```
+
+---
+
+## Description IDs from Outside the UK Edition
 
 The `descriptionId`/`descriptionDisplay` extension is also used to carry local/national extension terms alongside the international SNOMED CT concept and preferred term.
 
-**UK Edition (e.g. an EMIS local namespace description):** the concept code and international preferred term come from SNOMED International, while `descriptionId` and `descriptionDisplay` carry the UK/local-namespace description:
+**Description not in the UK Edition, concept in the UK Edition** (e.g. an EMIS local namespace description, including one declared locally as preferred): the concept `code` and its `display` are SNOMED content, while `descriptionId` and `descriptionDisplay` carry the local description:
 
 ```json
 {
@@ -141,13 +163,14 @@ The `descriptionId`/`descriptionDisplay` extension is also used to carry local/n
       }],
       "code": "170804003",
       "display": "Ideal body weight",
-      "system": "http://snomed.info/sct"
+      "system": "http://snomed.info/sct",
+      "userSelected": "true"
     }]
   }
 }
 ```
 
-**Non-UK Edition content (e.g. a Canadian extension):** the same pattern applies for concepts drawn from a non-UK national extension — `descriptionId` and `descriptionDisplay` carry the extension's local description alongside the concept `code` and its `display`:
+**Neither concept nor description in the UK Edition** (e.g. a Canadian extension): the same pattern applies. `text` carries what the user saw, here the wording from a data entry template, and so takes precedence for display:
 
 ```json
 {
@@ -162,8 +185,10 @@ The `descriptionId`/`descriptionDisplay` extension is also used to carry local/n
       }],
       "code": "186782131000087106",
       "display": "Use of illicit type drug unknown",
-      "system": "http://snomed.info/sct"
-    }]
+      "system": "http://snomed.info/sct",
+      "userSelected": "true"
+    }],
+    "text": "Not known whether uses illicit drugs"
   }
 }
 ```
@@ -202,6 +227,35 @@ Where a code was originally entered as READ2 or CTV3 and mapped to SNOMED, inclu
 
 ---
 
+Most legacy mappings pair a concept ID with one of its description IDs, which may not be the preferred term. Where the mapping is to a concept ID only, the originally entered legacy description is the clinically relevant text.
+
+A set with two translations, where the user selected a Read v2 term code and saw the wording "Moles":
+
+```json
+{
+  "code": {
+    "coding": [
+      { "system": "http://read.info/readv2", "code": "B76..14", "display": "Mole of skin", "userSelected": "true" },
+      { "system": "http://read.info/ctv3", "code": "X78Uv", "display": "Benign melanocytic naevus of skin" },
+      {
+        "extension": [{"url": "https://fhir.hl7.org.uk/STU3/StructureDefinition/Extension-coding-sctdescid",
+          "extension": [
+            {"url": "descriptionId", "valueId": "1787065011"},
+            {"url": "descriptionDisplay", "valueString": "Mole of skin"}
+          ]
+        }],
+        "system": "http://snomed.info/sct",
+        "code": "400010006",
+        "display": "Melanocytic naevus of skin"
+      }
+    ],
+    "text": "Moles"
+  }
+}
+```
+
+---
+
 ## Read Code Rules
 
 - All Read Codes represented as full 5 characters
@@ -213,9 +267,20 @@ Where a code was originally entered as READ2 or CTV3 and mapped to SNOMED, inclu
 
 ---
 
+## Storing and Propagating Clinical Codes
+
+- A receiver may store any or all codes sent with an item. If it supports SNOMED CT it **must** store the SNOMED CT codes.
+- If it understands none of the coding systems supplied, or none were supplied, it **may** record the item under a degrade code.
+- When sending an item onward, a receiver may choose which codes to include, subject to the rules on SNOMED CT codes and original term text below. It could store and propagate a SNOMED CT code it does not understand, and should consider what happens if the item is later edited.
+- How codes are displayed is the receiving system's design decision, made safely for its users.
+
+---
+
 ## Degradation
 
-Degradation occurs when a receiving system cannot understand a clinical code. The receiving system associates the item with an appropriate SNOMED degrade code, preserving structure and semantics.
+Degradation occurs when a receiving system cannot understand a clinical code. The receiving system associates the item with an appropriate SNOMED degrade code, preserving structure and semantics. Common causes are different terminologies, different releases of the same terminology, and SNOMED CT extension content the receiver does not hold.
+
+Degrade codes let degraded items still behave as their type: a degraded allergy appears with other allergies and can trigger prescribing decision support, and a degraded medication appears with other medications. The user's original wording travels in `text`.
 
 | Degrade type | SNOMED code | Display |
 |---|---|---|
@@ -243,19 +308,37 @@ The appropriate context-specific degrade code must be used (e.g. an allergy degr
 
 ## Original Term Text Rules
 
-### Priority order for deriving original term text:
-1. `text`
-2. `coding.descriptionDisplay` where `userSelected = TRUE` (or only one coding element)
-3. `coding.display` where `userSelected = TRUE` (or only one coding element)
+The original term text is the text the clinician or user chose or typed.
 
-**Storage:** Receiving systems MUST always store the original term text.  
+### Strict order for deriving it (use the first that is present)
+
+1. `text`
+2. `coding.descriptionDisplay` where `userSelected = TRUE` (or `userSelected` is unpopulated and there is only one coding)
+3. `coding.display` where `userSelected = TRUE` (or `userSelected` is unpopulated and there is only one coding)
+
+`userSelected` need not sit next to the term in the payload, and it is often not populated at all.
+
+### In practice
+
+- `text` beats everything. It is used where the wording cannot be represented by a concept ID or description ID.
+- If there is a mapped SNOMED CT coding, legacy codings (Read v2, CTV3) and local codings (e.g. EGTON) can be ignored for display, even if one of them is flagged `userSelected`.
+- Where the SNOMED CT coding has a `descriptionDisplay` (sent alongside the `descriptionId`), that is the chosen synonym.
+- Otherwise `display`, the preferred term, is shown. A `descriptionId` is often present too, with no `descriptionDisplay`.
+
+**Storage:** Receiving systems MUST always store the original term text. It need not be stored separately if it can be derived from the code and the derived text is identical.  
 **Display:** Receiving systems MUST always display the original term text to users.  
 **Propagation:** Receiving systems MUST always include the original term text when forwarding data.  
-**SNOMED storage:** Any receiving system that supports SNOMED CT codes MUST store any SNOMED CT codes associated with the item — including codes from a SNOMED CT release or extension not available on the receiving system. Codes where `userSelected = TRUE` MUST additionally be propagated onwards in any future export/transfer of the data.
+**SNOMED storage:** A system that supports SNOMED CT MUST store any SNOMED CT code with `userSelected = TRUE`, including one from a release or extension it does not hold, and MUST propagate it in future exports.
+
+### How this app applies the rules
+
+- Every clinical view follows the "In practice" points: `text`, then the SNOMED CT coding's description display, then its display. Legacy and local codings are used only where there is no SNOMED CT term. `userSelected` decides between codings of the same kind.
+- **Transfer degrade:** `text` holds only the original term. The original code and term are added to the resource's comment or notes, e.g. `Transfer-degraded from SNOMED CT 123456789: Original term`. A `Medication` has no notes, so the line goes on the statements and requests that use it. Where there is nowhere to record it, the code is left unchanged.
+- **Create a Record** writes a picked code as a `userSelected` coding with no `text`, and an uncoded entry as `text` with no `coding`. It does not write description IDs, because its terminology search does not return them.
 
 ---
 
 ## Sources
 
-- https://simplifier.net/guide/gpconnect-data-model/Home/Build/Codeable-Concept?version=current
+- https://simplifier.net/guide/gpconnect-data-model/Home/Build/Codeable-Concept
 - https://simplifier.net/guide/gpconnect-data-model/Home/Design/Clinical-terminologies?version=current

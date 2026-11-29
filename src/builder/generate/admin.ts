@@ -22,6 +22,11 @@ const MODE_CODES: Record<string, string> = {
   'Expressed spoken': 'ESP', 'Expressed written': 'EWR',
 }
 
+// A coding needs a code: a value we have no code for is sent as text alone.
+function adminConcept(system: string, code: string | undefined, term: string): fhir3.CodeableConcept {
+  return code ? { coding: [{ system, code, display: term }] } : { text: term }
+}
+
 function makeCommunicationExt(p: DraftRecord['patient']): fhir3.Extension | undefined {
   if (!p.preferredLanguage) return undefined
   return {
@@ -29,43 +34,25 @@ function makeCommunicationExt(p: DraftRecord['patient']): fhir3.Extension | unde
     extension: [
       {
         url: 'language',
-        valueCodeableConcept: {
-          coding: [
-            {
-              system: 'https://fhir.nhs.uk/STU3/CodeSystem/CareConnect-HumanLanguage-1',
-              code: LANGUAGE_ISO_CODES[p.preferredLanguage] ?? undefined,
-              display: p.preferredLanguage,
-            },
-          ],
-        },
+        valueCodeableConcept: adminConcept(
+          'https://fhir.nhs.uk/STU3/CodeSystem/CareConnect-HumanLanguage-1', LANGUAGE_ISO_CODES[p.preferredLanguage], p.preferredLanguage,
+        ),
       },
       { url: 'preferred', valueBoolean: true },
       ...(p.modeOfCommunication
         ? [{
             url: 'modeOfCommunication',
-            valueCodeableConcept: {
-              coding: [
-                {
-                  system: 'https://fhir.nhs.uk/STU3/CodeSystem/CareConnect-LanguageAbilityMode-1',
-                  code: MODE_CODES[p.modeOfCommunication],
-                  display: p.modeOfCommunication,
-                },
-              ],
-            },
+            valueCodeableConcept: adminConcept(
+              'https://fhir.nhs.uk/STU3/CodeSystem/CareConnect-LanguageAbilityMode-1', MODE_CODES[p.modeOfCommunication], p.modeOfCommunication,
+            ),
           }]
         : []),
       ...(p.communicationProficiency
         ? [{
             url: 'communicationProficiency',
-            valueCodeableConcept: {
-              coding: [
-                {
-                  system: 'https://fhir.nhs.uk/STU3/CodeSystem/CareConnect-LanguageAbilityProficiency-1',
-                  code: PROFICIENCY_CODES[p.communicationProficiency],
-                  display: p.communicationProficiency,
-                },
-              ],
-            },
+            valueCodeableConcept: adminConcept(
+              'https://fhir.nhs.uk/STU3/CodeSystem/CareConnect-LanguageAbilityProficiency-1', PROFICIENCY_CODES[p.communicationProficiency], p.communicationProficiency,
+            ),
           }]
         : []),
       { url: 'interpreterRequired', valueBoolean: p.interpreterRequired ?? false },
@@ -236,16 +223,8 @@ function makePractitionerRole(
     id,
     practitioner: { reference: map.ref(p._tempId, 'Practitioner') },
     organization: { reference: orgRef },
-    code: [
-      {
-        coding: [
-          {
-            system: 'https://fhir.hl7.org.uk/STU3/CodeSystem/CareConnect-SDSJobRoleName-1',
-            display: p.role,
-          },
-        ],
-      },
-    ],
+    // No SDS job role code is captured, so the role travels as text alone.
+    code: [{ text: p.role }],
   }
 
   return { fullUrl, resource }

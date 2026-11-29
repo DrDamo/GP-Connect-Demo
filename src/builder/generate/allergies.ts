@@ -1,6 +1,7 @@
 import type { DraftRecord, DraftAllergy } from '../types'
 import type { TempIdMap } from '../idMap'
 import { excludeConfidential, nopatMeta } from './security'
+import { requiredSnomedConcept, snomedConcept } from './concept'
 
 const END_EXT = 'https://fhir.nhs.uk/STU3/StructureDefinition/Extension-CareConnect-GPC-AllergyIntoleranceEnd-1'
 
@@ -30,20 +31,7 @@ function makeAllergyResource(
     verificationStatus: 'confirmed',
     ...(draft.category ? { category: [draft.category] } : {}),
     ...(draft.criticality ? { criticality: draft.criticality } : {}),
-    code: {
-      ...(draft.snomedCode || draft.causativeAgent
-        ? {
-            coding: [
-              {
-                system: 'http://snomed.info/sct',
-                ...(draft.snomedCode ? { code: draft.snomedCode } : {}),
-                ...(draft.causativeAgent ? { display: draft.causativeAgent } : {}),
-              },
-            ],
-          }
-        : {}),
-      ...(draft.causativeAgent ? { text: draft.causativeAgent } : {}),
-    },
+    code: snomedConcept(draft.snomedCode, draft.causativeAgent) ?? {},
     patient: { reference: patientRef },
     ...(draft.onsetDate ? { onsetDateTime: draft.onsetDate } : {}),
     ...(draft.lastOccurrence ? { lastOccurrence: draft.lastOccurrence } : {}),
@@ -54,16 +42,7 @@ function makeAllergyResource(
       ? {
           reaction: [
             {
-              manifestation: [
-                {
-                  coding: [{
-                    system: 'http://snomed.info/sct',
-                    ...(draft.reactionCode ? { code: draft.reactionCode } : {}),
-                    ...(draft.reaction ? { display: draft.reaction } : {}),
-                  }],
-                  ...(draft.reaction ? { text: draft.reaction } : {}),
-                },
-              ],
+              manifestation: [requiredSnomedConcept(draft.reactionCode, draft.reaction)],
               ...(draft.reactionDescription ? { description: draft.reactionDescription } : {}),
               ...(draft.reactionOnset ? { onset: draft.reactionOnset } : {}),
               ...(draft.reactionSeverity ? { severity: draft.reactionSeverity } : {}),

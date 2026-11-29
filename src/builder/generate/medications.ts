@@ -1,6 +1,7 @@
 import type { DraftRecord, DraftMedication, DraftMedicationIssue } from '../types'
 import type { TempIdMap } from '../idMap'
 import { excludeConfidential, nopatMeta } from './security'
+import { snomedConcept, SNOMED_SYSTEM } from './concept'
 
 const PRESCRIPTION_TYPE_URL = 'https://fhir.nhs.uk/STU3/StructureDefinition/Extension-CareConnect-GPC-PrescriptionType-1'
 const PRESCRIPTION_TYPE_SYSTEM = 'https://fhir.nhs.uk/STU3/CodeSystem/CareConnect-PrescriptionType-1'
@@ -27,16 +28,19 @@ const STOP_REASON_MAP: Record<string, { code: string; display: string }> = {
 }
 
 function prescriptionStatusReasonExt(stopReason: string, changeDate: string): fhir3.Extension {
-  const coding = STOP_REASON_MAP[stopReason] ?? { code: stopReason, display: stopReason }
+  const coding = STOP_REASON_MAP[stopReason]
   return {
     url: PRESCRIPTION_STATUS_REASON_URL,
     extension: [
       {
         url: 'statusReason',
-        valueCodeableConcept: {
-          coding: [{ system: PRESCRIPTION_STATUS_REASON_SYSTEM, code: coding.code, display: coding.display }],
-          text: coding.display,
-        },
+        // A free-text reason has no code, so it travels as text alone.
+        valueCodeableConcept: coding
+          ? {
+              coding: [{ system: PRESCRIPTION_STATUS_REASON_SYSTEM, code: coding.code, display: coding.display }],
+              text: coding.display,
+            }
+          : { text: stopReason },
       },
       {
         url: 'statusChangeDate',
@@ -63,7 +67,7 @@ function buildDosage(draft: DraftMedication): fhir3.Dosage[] {
       ? { timing: { code: { text: draft.frequency } } }
       : {}),
     ...(draft.route
-      ? { route: { coding: [{ display: draft.route }] } }
+      ? { route: { text: draft.route } }
       : {}),
     ...(draft.patientInstructions ? { patientInstruction: draft.patientInstructions } : {}),
   }
@@ -81,36 +85,22 @@ function buildIssueDosage(issue: DraftMedicationIssue): fhir3.Dosage[] {
 function makeMedication(draft: DraftMedication, map: TempIdMap): { entry: fhir3.BundleEntry; id: string } {
   const { id, fullUrl } = map.entry(draft._tempId + '_med')
 
-  const codings: fhir3.Coding[] = []
-  if (draft.snomedCode || draft.drugName) {
-    codings.push({
-      system: 'http://snomed.info/sct',
-      ...(draft.snomedCode ? { code: draft.snomedCode } : {}),
-      ...(draft.drugName ? { display: draft.drugName } : {}),
-    })
+  // dm+d codes are SNOMED CT concepts, so the picked product is sent as a
+  // SNOMED coding. dm+d supplies no description ID.
+  const code = draft.dmdCode
+    ? snomedConcept(draft.dmdCode, draft.dmdDisplay ?? draft.drugName)
+    : snomedConcept(draft.snomedCode, draft.drugName)
+  // A drafted SNOMED code kept alongside a different dm+d pick is a second,
+  // unselected coding.
+  if (draft.dmdCode && draft.snomedCode && draft.snomedCode !== draft.dmdCode) {
+    code!.coding!.push({ system: SNOMED_SYSTEM, code: draft.snomedCode })
   }
-  if (draft.dmdCode) {
-    codings.push({
-      system: 'https://dmd.nhs.uk',
-      code: draft.dmdCode,
-      ...(draft.dmdDisplay ? { display: draft.dmdDisplay } : {}),
-    })
-  }
-
-  const displayText = draft.dmdDisplay ?? draft.drugName
 
   const resource: fhir3.Medication = {
     resourceType: 'Medication',
     id,
     ...nopatMeta(draft.notForPfs),
-    ...(codings.length > 0
-      ? {
-          code: {
-            coding: codings,
-            ...(displayText ? { text: displayText } : {}),
-          },
-        }
-      : {}),
+    ...(code ? { code } : {}),
   }
 
   return { entry: { fullUrl, resource }, id }

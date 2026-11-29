@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
+import { DegradeOriginsContext } from './degradeContext'
+import { degradeOriginsById } from '../../fhir/degradeNote'
 import { DomainNav } from './DomainNav'
 import { MedicationsView } from './MedicationsView'
 import { AllergiesView } from './AllergiesView'
@@ -41,6 +43,7 @@ export function ClinicalView({ record, onJumpToSource, onOpenTraining }: Props) 
   }
 
   const domainWarnings = useDomainWarnings(record)
+  const degradeOrigins = useMemo(() => degradeOriginsById(record.fhir), [record])
 
   const counts: Partial<Record<DomainId, number>> = {
     medications:    record.medications.length,
@@ -72,6 +75,7 @@ export function ClinicalView({ record, onJumpToSource, onOpenTraining }: Props) 
   }
 
   return (
+    <DegradeOriginsContext.Provider value={degradeOrigins}>
     <div className="flex h-full overflow-hidden">
       <div data-tour="clinical-domain-nav">
         <DomainNav active={activeDomain} onSelect={handleDomainSelect} counts={counts} />
@@ -138,5 +142,6 @@ export function ClinicalView({ record, onJumpToSource, onOpenTraining }: Props) 
         </div>
       </div>
     </div>
+    </DegradeOriginsContext.Provider>
   )
 }

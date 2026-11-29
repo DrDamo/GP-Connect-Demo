@@ -1,6 +1,7 @@
 import type { DraftRecord } from '../types'
 import type { TempIdMap } from '../idMap'
 import { excludeConfidential, nopatMeta } from './security'
+import { requiredSnomedConcept } from './concept'
 
 export function generateDiaryEntries(
   draft: DraftRecord,
@@ -19,16 +20,7 @@ export function generateDiaryEntries(
       status: (entry.status as fhir3.ProcedureRequest['status']) ?? 'active',
       intent: (entry.intent as fhir3.ProcedureRequest['intent']) ?? 'plan',
       subject: { reference: patientRef },
-      code: {
-        coding: [
-          {
-            system: 'http://snomed.info/sct',
-            ...(entry.snomedCode ? { code: entry.snomedCode } : {}),
-            ...(entry.description ? { display: entry.description } : {}),
-          },
-        ],
-        ...(entry.description ? { text: entry.description } : {}),
-      },
+      code: requiredSnomedConcept(entry.snomedCode, entry.description),
       ...(entry.clinicianTempId
         ? { requester: { agent: { reference: map.ref(entry.clinicianTempId, 'Practitioner') } } }
         : {}),

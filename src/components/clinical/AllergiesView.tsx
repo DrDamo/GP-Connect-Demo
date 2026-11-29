@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { GpConnectBundle, GpConnectAllergy } from '../../fhir/types'
 import { DomainTable, StatusBadge, DegradedTermText } from './DomainTable'
-import { hasDegradeMarker } from './degradedText'
+import { useDegradeOrigin } from './degradeContext'
 import { SnomedCodeChip } from './SnomedDetailPopup'
 import type { DomainColumn } from './DomainTable'
 import { ReferencedResources } from './ReferencedResources'
@@ -28,8 +28,9 @@ interface Props {
 
 // Allergy arrived already transfer-degraded from GP2GP (same amber tag as
 // Coded Data / Investigations). Codes this app degraded itself get the
-// interactive tag from DegradedTermText instead — see hasDegradeMarker.
-function TransferDegradedTag() {
+// interactive tag from DegradedTermText instead, so this one stands aside.
+function TransferDegradedTag({ id, text }: { id: string; text: string }) {
+  if (useDegradeOrigin(id, text)) return null
   return (
     <span
       className="inline-block ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-200 font-medium leading-none align-middle"
@@ -45,8 +46,8 @@ const COLUMNS: DomainColumn<GpConnectAllergy>[] = [
     label: 'Causative agent',
     render: item => (
       <div className="font-medium text-nhs-grey-1">
-        <DegradedTermText text={item.causativeAgent} />
-        {item.isTransferDegraded && !hasDegradeMarker(item.causativeAgent) && <TransferDegradedTag />}
+        <DegradedTermText id={item.id} text={item.causativeAgent} />
+        {item.isTransferDegraded && <TransferDegradedTag id={item.id} text={item.causativeAgent} />}
       </div>
     ),
   },
@@ -100,8 +101,8 @@ function AllergyDetail({ allergy, bundle, onJumpToSource, onJumpToRecord }: { al
     <div className="border border-nhs-blue/20 rounded-lg bg-blue-50/50 p-4 space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-nhs-grey-1">
-          <DegradedTermText text={allergy.causativeAgent} />
-          {allergy.isTransferDegraded && !hasDegradeMarker(allergy.causativeAgent) && <TransferDegradedTag />}
+          <DegradedTermText id={allergy.id} text={allergy.causativeAgent} />
+          {allergy.isTransferDegraded && <TransferDegradedTag id={allergy.id} text={allergy.causativeAgent} />}
         </h3>
         <div className="flex gap-2">
           <StatusBadge value={allergy.status} />

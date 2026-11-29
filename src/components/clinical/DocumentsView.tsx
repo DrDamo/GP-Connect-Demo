@@ -40,7 +40,7 @@ function mimeLabel(mimeType?: string): string {
 
 const COLUMNS: DomainColumn<GpConnectDocument>[] = [
   { label: 'Date',        className: 'w-28', render: d => d.date ?? 'Unknown' },
-  { label: 'Type',        className: 'w-52', render: d => <DegradedTermText text={d.type} /> },
+  { label: 'Type',        className: 'w-52', render: d => <DegradedTermText id={d.id} text={d.type} /> },
   { label: 'Description', render: d => d.description ?? '—' },
   { label: 'Author',      className: 'w-40', render: d => d.author ?? '—' },
   { label: 'Format',      className: 'w-20', render: d => mimeLabel(d.mimeType) },

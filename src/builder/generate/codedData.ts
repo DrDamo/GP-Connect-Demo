@@ -1,6 +1,7 @@
 import type { DraftRecord } from '../types'
 import type { TempIdMap } from '../idMap'
 import { excludeConfidential, nopatMeta } from './security'
+import { requiredSnomedConcept } from './concept'
 
 export function generateCodedData(
   draft: DraftRecord,
@@ -24,22 +25,13 @@ export function generateCodedData(
       id,
       ...nopatMeta(item.notForPfs),
       status: (item.status as fhir3.Observation['status']) ?? 'final',
-      code: {
-        coding: [
-          {
-            system: 'http://snomed.info/sct',
-            ...(item.snomedCode ? { code: item.snomedCode } : {}),
-            ...(item.description ? { display: item.description } : {}),
-          },
-        ],
-        ...(item.description ? { text: item.description } : {}),
-      },
+      code: requiredSnomedConcept(item.snomedCode, item.description),
       subject: { reference: patientRef },
       ...(item.date ? { effectiveDateTime: item.date } : {}),
       ...valueFields,
       ...(item.comment ? { comment: item.comment } : {}),
       ...(item.interpretation
-        ? { interpretation: { coding: [{ display: item.interpretation }] } }
+        ? { interpretation: { text: item.interpretation } }
         : {}),
       ...(item.performerTempId
         ? { performer: [{ reference: map.ref(item.performerTempId, 'Practitioner') }] }

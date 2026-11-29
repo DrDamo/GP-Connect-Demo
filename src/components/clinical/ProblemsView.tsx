@@ -107,7 +107,7 @@ const ACTIVE_COLUMNS: DomainColumn<GpConnectProblem>[] = [
   { label: 'Start date',      className: 'w-28', render: item => item.startDate ?? 'Unknown' },
   {
     label: 'Problem',
-    render: item => <span className="font-medium text-nhs-grey-1"><DegradedTermText text={item.problem} /></span>,
+    render: item => <span className="font-medium text-nhs-grey-1"><DegradedTermText id={item.id} text={item.problem} /></span>,
   },
   { label: 'Significance',    className: 'w-28', render: item => <SignificanceBadge value={item.significance} /> },
   { label: 'Clinical status', className: 'w-28', render: item => <StatusBadge value={item.clinicalStatus} /> },
@@ -117,7 +117,7 @@ const PAST_COLUMNS: DomainColumn<GpConnectProblem>[] = [
   { label: 'Start date',      className: 'w-28', render: item => item.startDate ?? 'Unknown' },
   {
     label: 'Problem',
-    render: item => <span className="font-medium text-nhs-grey-1"><DegradedTermText text={item.problem} /></span>,
+    render: item => <span className="font-medium text-nhs-grey-1"><DegradedTermText id={item.id} text={item.problem} /></span>,
   },
   { label: 'Significance',    className: 'w-28', render: item => <SignificanceBadge value={item.significance} /> },
   { label: 'Clinical status', className: 'w-28', render: item => <StatusBadge value={item.clinicalStatus} /> },
@@ -250,7 +250,7 @@ function ProblemDetail({ problem, bundle, byId, onJumpToSource, onJumpToRecord, 
                       {RELATED_PROBLEM_LABELS[rel.type]}
                     </span>
                     <span className="text-xs text-nhs-grey-1 min-w-0 truncate">
-                      {target ? <DegradedTermText text={target.problem} /> : <span className="text-nhs-grey-3 font-mono text-[10px]">{rel.targetId}</span>}
+                      {target ? <DegradedTermText id={target.id} text={target.problem} /> : <span className="text-nhs-grey-3 font-mono text-[10px]">{rel.targetId}</span>}
                     </span>
                     {target && <StatusBadge value={target.clinicalStatus} />}
                   </div>

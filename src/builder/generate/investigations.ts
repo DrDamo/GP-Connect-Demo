@@ -1,6 +1,7 @@
 import type { DraftRecord, DraftInvestigationResult, DraftTestGroup, DraftSpecimen, DraftTestRequest } from '../types'
 import type { TempIdMap } from '../idMap'
 import { excludeConfidential, nopatMeta } from './security'
+import { snomedConcept, requiredSnomedConcept } from './concept'
 
 // ---------------------------------------------------------------------------
 // GP Connect Investigations model — Test Report (DiagnosticReport) contains
@@ -55,21 +56,12 @@ function makeResultObservation(
     id,
     ...nopatMeta(notForPfs),
     status: 'final',
-    code: {
-      coding: [
-        {
-          system: SNOMED,
-          ...(result.snomedCode ? { code: result.snomedCode } : {}),
-          ...(result.name ? { display: result.name } : {}),
-        },
-      ],
-      ...(result.name ? { text: result.name } : {}),
-    },
+    code: requiredSnomedConcept(result.snomedCode, result.name),
     subject: { reference: patientRef },
     ...valueFields,
     ...(referenceRange ? { referenceRange } : {}),
     ...(result.interpretation
-      ? { interpretation: { coding: [{ display: result.interpretation }] } }
+      ? { interpretation: { text: result.interpretation } }
       : {}),
     ...(result.comment ? { comment: result.comment } : {}),
   }
@@ -92,16 +84,7 @@ function makeGroupObservation(
     id,
     ...nopatMeta(notForPfs),
     status: 'final',
-    code: {
-      coding: [
-        {
-          system: SNOMED,
-          ...(group.snomedCode ? { code: group.snomedCode } : {}),
-          ...(group.name ? { display: group.name } : {}),
-        },
-      ],
-      ...(group.name ? { text: group.name } : {}),
-    },
+    code: requiredSnomedConcept(group.snomedCode, group.name),
     subject: { reference: patientRef },
     effectiveDateTime: issuedDate,
     ...(memberRefs.length > 0
@@ -159,16 +142,7 @@ function makeSpecimen(
     subject: { reference: patientRef },
     ...(specimen.type || specimen.snomedCode
       ? {
-          type: {
-            coding: [
-              {
-                system: SNOMED,
-                ...(specimen.snomedCode ? { code: specimen.snomedCode } : {}),
-                ...(specimen.type ? { display: specimen.type } : {}),
-              },
-            ],
-            ...(specimen.type ? { text: specimen.type } : {}),
-          },
+          type: snomedConcept(specimen.snomedCode, specimen.type),
         }
       : {}),
     ...(specimen.status ? { status: specimen.status } : {}),
@@ -195,16 +169,7 @@ function makeTestRequest(
     status: (request.status as fhir3.ProcedureRequest['status']) ?? 'active',
     intent: (request.intent as fhir3.ProcedureRequest['intent']) ?? 'order',
     subject: { reference: patientRef },
-    code: {
-      coding: [
-        {
-          system: SNOMED,
-          ...(request.snomedCode ? { code: request.snomedCode } : {}),
-          ...(request.name ? { display: request.name } : {}),
-        },
-      ],
-      ...(request.name ? { text: request.name } : {}),
-    },
+    code: requiredSnomedConcept(request.snomedCode, request.name),
     ...(request.requesterTempId
       ? { requester: { agent: { reference: map.ref(request.requesterTempId, 'Practitioner') } } }
       : {}),
@@ -288,16 +253,9 @@ export function generateInvestigations(
       id,
       ...nopatMeta(inv.notForPfs),
       status: (inv.status as fhir3.DiagnosticReport['status']) ?? 'final',
-      code: {
-        coding: [
-          {
-            system: SNOMED,
-            ...(inv.snomedCode ? { code: inv.snomedCode } : {}),
-            ...(inv.name ? { display: inv.name } : {}),
-          },
-        ],
-        ...(inv.name ? { text: inv.name } : {}),
-      },
+      code: snomedConcept(inv.snomedCode, inv.name)
+        // code is mandatory: fall back to the generic report concept.
+        ?? { coding: [{ system: SNOMED, code: '721981007', display: 'Diagnostic studies report' }] },
       subject: { reference: patientRef },
       issued: issuedDate,
       ...(inv.performerTempId

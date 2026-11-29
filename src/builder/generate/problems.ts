@@ -1,6 +1,7 @@
 import type { DraftRecord, DraftProblem } from '../types'
 import type { TempIdMap } from '../idMap'
 import { excludeConfidential, nopatMeta } from './security'
+import { snomedConcept } from './concept'
 
 const SIGNIFICANCE_EXT = 'https://fhir.hl7.org.uk/STU3/StructureDefinition/Extension-CareConnect-ProblemSignificance-1'
 const SIGNIFICANCE_SYSTEM = 'https://fhir.nhs.uk/STU3/CodeSystem/CareConnect-ProblemSignificance-1'
@@ -159,20 +160,7 @@ export function generateProblems(
       extension: extensions,
       clinicalStatus: p.clinicalStatus ?? 'active',
       verificationStatus: 'confirmed',
-      code: {
-        ...(p.snomedCode || p.problem
-          ? {
-              coding: [
-                {
-                  system: 'http://snomed.info/sct',
-                  ...(p.snomedCode ? { code: p.snomedCode } : {}),
-                  ...(p.problem ? { display: p.problem } : {}),
-                },
-              ],
-            }
-          : {}),
-        ...(p.problem ? { text: p.problem } : {}),
-      },
+      code: snomedConcept(p.snomedCode, p.problem) ?? {},
       ...(p.severity
         ? {
             severity: {
@@ -181,6 +169,7 @@ export function generateProblems(
                   system: 'http://snomed.info/sct',
                   code: SEVERITY_CODES[p.severity].code,
                   display: SEVERITY_CODES[p.severity].display,
+                  userSelected: true,
                 },
               ],
             },

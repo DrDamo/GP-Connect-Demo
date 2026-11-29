@@ -82,6 +82,17 @@ function findFsn(item: FhirContains): string | undefined {
   return item.designation?.find(d => d.use?.code === FSN_USE_CODE)?.value
 }
 
+// "NHS realm language reference set (clinical part)" — the guidance wants a
+// SNOMED coding's display to be the NHS preferred term, which can differ from
+// the server's default (international) display.
+const NHS_REALM_CLINICAL_LANGUAGE = 'en-x-sctlang-99900126-10000001-00'
+
+function findNhsPreferredTerm(item: FhirContains): string | undefined {
+  return item.designation?.find(
+    d => d.language === NHS_REALM_CLINICAL_LANGUAGE && d.use?.code === 'preferredForLanguage',
+  )?.value
+}
+
 function extractSemanticTag(fsn: string): string {
   const match = fsn.match(/\(([^)]+)\)$/)
   return match ? match[1] : ''
@@ -91,11 +102,12 @@ export function toSnomedResult(item: FhirContains): SnomedResult {
   const fsn = findFsn(item) ?? item.display
   const semanticTag = extractSemanticTag(fsn)
 
-  // Preferred term: strip the "(semantic tag)" suffix if present in display
+  // Preferred term: the NHS one if given, else the display with any
+  // "(semantic tag)" suffix stripped
   const displayHasTag = item.display.endsWith(')') && semanticTag && item.display.endsWith(`(${semanticTag})`)
-  const preferredTerm = displayHasTag
+  const preferredTerm = findNhsPreferredTerm(item) ?? (displayHasTag
     ? item.display.slice(0, item.display.lastIndexOf(` (${semanticTag})`)).trim()
-    : item.display
+    : item.display)
 
   return {
     code: item.code,

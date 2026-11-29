@@ -30,6 +30,7 @@ type ObsLike = fhir3.Observation & {
     code?: fhir3.CodeableConcept
     valueQuantity?: fhir3.Quantity
     valueString?: string
+    valueCodeableConcept?: fhir3.CodeableConcept
     referenceRange?: Array<{ low?: fhir3.Quantity; high?: fhir3.Quantity }>
     interpretation?: fhir3.CodeableConcept
   }>
@@ -55,17 +56,12 @@ const INTERP_CODE_DISPLAY: Record<string, string> = {
   U:  'Unknown',
 }
 
-// Normalises interpretation from FHIR CodeableConcept + optional raw comment.
-// Priority: text (stripping "XX - " prefix) → coding display → code map → TPP comment.
+// Interpretation to show: the concept's original term text (unaltered), else a
+// label for a bare code, else TPP's comment-embedded "Interpretation Code".
 function normalizeInterpretation(interp: fhir3.CodeableConcept | undefined, rawComment?: string): string | undefined {
-  if (interp?.text) {
-    // Strip leading code prefix e.g. "PA - ", "HI - ", "LO - "
-    const stripped = interp.text.replace(/^[A-Za-z]{1,3}\s*-\s+/i, '').trim()
-    return stripped || interp.text.trim()
-  }
-  const coding = interp?.coding?.[0]
-  if (coding?.display) return coding.display
-  const code = coding?.code?.toUpperCase()
+  const term = extractOriginalTermText(interp)
+  if (term) return term
+  const code = extractSnomedCode(interp?.coding)?.toUpperCase()
   if (code) return INTERP_CODE_DISPLAY[code] ?? code
   // TPP fallback: interpretation buried in comment as "Interpretation Code: X"
   if (rawComment) {
@@ -182,16 +178,14 @@ function originalTextFromComment(obs: ObsLike): string | undefined {
 }
 
 function groupHeaderName(obs: ObsLike): string {
-  const coding = obs.code?.coding
-  const codeText = obs.code?.text
-  const displayName = coding?.[0]?.display ?? ''
-  const isGeneric = GENERIC_GROUP_NAMES.has(codeText ?? displayName)
-  const isTransferDegraded = !codeText && coding?.some(c => c.code === TRANSFER_DEGRADED_CODE)
+  const term = extractOriginalTermText(obs.code)
+  const isGeneric = GENERIC_GROUP_NAMES.has(term ?? '')
+  const isTransferDegraded = !obs.code?.text && obs.code?.coding?.some(c => c.code === TRANSFER_DEGRADED_CODE)
   if (isGeneric || isTransferDegraded) {
     const original = originalTextFromComment(obs)
     if (original) return original
   }
-  return codeText ?? (displayName || 'Results')
+  return term ?? 'Results'
 }
 
 function resolveObsName(obs: ObsLike, fallback: string): string {
@@ -251,7 +245,9 @@ function extractObsResult(obs: ObsLike): Pick<GpConnectInvestigationResult,
   const components: GpConnectObservationComponent[] | undefined = obs.component?.length
     ? obs.component.map(c => ({
         name: extractOriginalTermText(c.code) ?? 'Component',
-        value: c.valueQuantity?.value !== undefined ? String(c.valueQuantity.value) : c.valueString,
+        value: c.valueQuantity?.value !== undefined
+          ? String(c.valueQuantity.value)
+          : c.valueString ?? extractOriginalTermText(c.valueCodeableConcept),
         unit: c.valueQuantity?.unit,
         referenceRange: formatRange(c.referenceRange?.[0]),
         interpretation: extractOriginalTermText(c.interpretation),
@@ -411,13 +407,13 @@ export function extractInvestigations(bundle: fhir3.Bundle): GpConnectInvestigat
       type RelatedEntry = { type?: string; target?: { reference?: string } }
       for (const obs of resultObs) {
         // A placeholder linking to other observations is left to the grouping below.
-        if (obs.code?.coding?.[0]?.code === PLACEHOLDER_CODE && !(obs as unknown as { related?: RelatedEntry[] }).related?.length) {
+        if (extractSnomedCode(obs.code?.coding) === PLACEHOLDER_CODE && !(obs as unknown as { related?: RelatedEntry[] }).related?.length) {
           const text = [(obs as unknown as { valueString?: string }).valueString, obs.comment]
             .map(normaliseText)
             .filter(Boolean)
             .join('\n')
           if (text) resultComments.push({ sourceRef: `Observation/${obs.id}`, text })
-        } else if (obs.code?.coding?.[0]?.code === COMMENT_NOTE_CODE) {
+        } else if (extractSnomedCode(obs.code?.coding) === COMMENT_NOTE_CODE) {
           const derivedFromRef = ((obs as unknown as { related?: RelatedEntry[] }).related ?? [])
             .find(r => r.type === 'derived-from')?.target?.reference
           if (derivedFromRef) {
@@ -465,7 +461,7 @@ export function extractInvestigations(bundle: fhir3.Bundle): GpConnectInvestigat
           .filter(isMemberRelation)
           .some(r => {
             const target = resolveReference(bundle, r.target?.reference) as ObsLike | undefined
-            return target && target.code?.coding?.[0]?.code !== COMMENT_NOTE_CODE
+            return target && extractSnomedCode(target.code?.coding) !== COMMENT_NOTE_CODE
           })
       )
 
@@ -489,7 +485,7 @@ export function extractInvestigations(bundle: fhir3.Bundle): GpConnectInvestigat
           // otherwise the annotation is silently dropped.
           for (const ref of memberRefs) {
             const target = resolveReference(bundle, ref) as ObsLike | undefined
-            if (target?.code?.coding?.[0]?.code !== COMMENT_NOTE_CODE || !target.comment) continue
+            if (extractSnomedCode(target?.code?.coding) !== COMMENT_NOTE_CODE || !target?.comment) continue
             const derivedFromRef = ((target as unknown as { related?: RelatedEntry[] }).related ?? [])
               .find(r => r.type === 'derived-from')?.target?.reference
             const parentId = derivedFromRef ? extractId(derivedFromRef) : obs.id
@@ -503,7 +499,7 @@ export function extractInvestigations(bundle: fhir3.Bundle): GpConnectInvestigat
           // resolve and filter before deciding, otherwise it renders as an empty, value-less group.
           const analyteMemberRefs = memberRefs.filter(ref => {
             const target = resolveReference(bundle, ref) as ObsLike | undefined
-            return target && target.code?.coding?.[0]?.code !== COMMENT_NOTE_CODE
+            return target && extractSnomedCode(target.code?.coding) !== COMMENT_NOTE_CODE
           })
 
           if (analyteMemberRefs.length > 0) {
@@ -569,14 +565,14 @@ export function extractInvestigations(bundle: fhir3.Bundle): GpConnectInvestigat
         }
       } else {
         // Existing logic: explicit TPP groups (code 364712009) or implicit EMIS groups.
-        const hasExplicitGroups = labObs.some(obs => obs.code?.coding?.[0]?.code === GROUP_HEADER_CODE)
+        const hasExplicitGroups = labObs.some(obs => extractSnomedCode(obs.code?.coding) === GROUP_HEADER_CODE)
 
         let currentGroup: GpConnectTestGroup | null = null
         let prevHadValue = false
         const implicitHeaders = new Map<GpConnectTestGroup, ObsLike>()
 
         for (const obs of labObs) {
-          const code = obs.code?.coding?.[0]?.code ?? ''
+          const code = extractSnomedCode(obs.code?.coding) ?? ''
           if (code === PLACEHOLDER_CODE) continue
 
           const hasValue = obsHasValue(obs)
