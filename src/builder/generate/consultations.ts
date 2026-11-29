@@ -237,6 +237,7 @@ function processConsultation(
   map: TempIdMap,
   patientRef: string,
   orgRef: string,
+  unreferencable: Set<string>,
 ): fhir3.BundleEntry[] {
   const entries: fhir3.BundleEntry[] = []
 
@@ -254,7 +255,8 @@ function processConsultation(
       // A category with nothing actually recorded — no filled-in items and
       // no linked records (e.g. a default "History" left untouched) — has
       // nothing to file. Skip it rather than emitting an empty List.
-      const isEmptyCategory = catItems.length === 0 && (cat.linkedRefs ?? []).length === 0
+      const linkedRefs = (cat.linkedRefs ?? []).filter(linked => !unreferencable.has(linked.tempId))
+      const isEmptyCategory = catItems.length === 0 && linkedRefs.length === 0
       if (isEmptyCategory) continue
 
       const catItemRefs: string[] = []
@@ -265,7 +267,7 @@ function processConsultation(
       // A linked-kind category (Allergy/Document/Investigation/Diary Entry/
       // Medication/Referral) has no items of its own — its content is these
       // references to records created in their own top-level section.
-      for (const linked of cat.linkedRefs ?? []) {
+      for (const linked of linkedRefs) {
         catItemRefs.push(map.ref(linked.tempId, LINK_KIND_RESOURCE_TYPE[linked.kind]))
       }
 
@@ -338,5 +340,16 @@ export function generateConsultations(
   patientRef: string,
 ): fhir3.BundleEntry[] {
   const orgRef = map.ref(draft.organisation._tempId, 'Organization')
-  return excludeConfidential(draft.consultations).flatMap(c => processConsultation(c, map, patientRef, orgRef))
+  // Records a consultation must not point at: confidential ones, which are not
+  // in the bundle, and ended allergies, which exist only inside a List
+  const linkable = [
+    ...draft.allergies, ...draft.documents, ...draft.investigations,
+    ...draft.diaryEntries, ...draft.medications, ...draft.referrals,
+  ]
+  const unreferencable = new Set([
+    ...linkable.filter(r => r.confidential),
+    ...draft.allergies.filter(a => a.status === 'resolved'),
+  ].map(r => r._tempId))
+  return excludeConfidential(draft.consultations)
+    .flatMap(c => processConsultation(c, map, patientRef, orgRef, unreferencable))
 }

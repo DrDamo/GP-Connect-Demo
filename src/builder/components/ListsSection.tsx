@@ -74,10 +74,6 @@ function buildPrimaryLists(draft: DraftRecord): ListDef[] {
       name: 'Coded Data',
       entries: draft.codedData.map((item) => item.description || 'Unnamed coded item'),
     },
-    {
-      name: 'Documents',
-      entries: draft.documents.map((doc) => doc.type || doc.description || 'Unnamed document'),
-    },
   ]
 }
 

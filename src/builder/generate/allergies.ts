@@ -1,6 +1,7 @@
 import type { DraftRecord, DraftAllergy } from '../types'
 import type { TempIdMap } from '../idMap'
 import { excludeConfidential, nopatMeta } from './security'
+import { listContent } from './lists'
 import { requiredSnomedConcept, snomedConcept } from './concept'
 
 const END_EXT = 'https://fhir.nhs.uk/STU3/StructureDefinition/Extension-CareConnect-GPC-AllergyIntoleranceEnd-1'
@@ -62,17 +63,36 @@ function makeAllergyResource(
   return resource
 }
 
+// Version 1.6.2 returns every ended allergy, drug or not, as a transfer-degraded
+// drug allergy whose text keeps the original term and code.
+// https://simplifier.net/guide/gp-connect-access-record-structured/Home/Design/Allergies-Guidance
+function degradeResolved(resource: fhir3.AllergyIntolerance, draft: DraftAllergy): void {
+  const original = [
+    draft.causativeAgent ? `'${draft.causativeAgent}'` : '',
+    draft.snomedCode ? `original code ${draft.snomedCode}` : '',
+  ].filter(Boolean).join(' ')
+  resource.code = {
+    coding: [{ system: 'http://snomed.info/sct', code: '196461000000101', display: 'Transfer-degraded drug allergy' }],
+    text: `Resolved${original ? ` ${original}` : ''}.`,
+  }
+}
+
 export function generateAllergies(
   draft: DraftRecord,
   map: TempIdMap,
   patientRef: string,
-): { activeEntries: fhir3.BundleEntry[]; endedListEntry: fhir3.BundleEntry | null } {
+): {
+  activeEntries: fhir3.BundleEntry[]
+  endedListEntry: fhir3.BundleEntry | null
+  endedResources: fhir3.AllergyIntolerance[]
+} {
   const activeEntries: fhir3.BundleEntry[] = []
   const resolvedResources: fhir3.AllergyIntolerance[] = []
 
   for (const allergy of excludeConfidential(draft.allergies)) {
     const resource = makeAllergyResource(allergy, map, patientRef)
     if (allergy.status === 'resolved') {
+      if (draft.resolvedAllergyVersion === '1.6.2') degradeResolved(resource, allergy)
       resolvedResources.push(resource)
     } else {
       const { fullUrl } = map.entry(allergy._tempId)
@@ -80,8 +100,10 @@ export function generateAllergies(
     }
   }
 
-  if (resolvedResources.length === 0) {
-    return { activeEntries, endedListEntry: null }
+  // A withheld ended allergy is warned about on this list, even if it is then empty
+  const withheld = draft.allergies.some(a => a.status === 'resolved' && a.confidential)
+  if (resolvedResources.length === 0 && !withheld) {
+    return { activeEntries, endedListEntry: null, endedResources: resolvedResources }
   }
 
   const listId = crypto.randomUUID()
@@ -90,6 +112,7 @@ export function generateAllergies(
     id: listId,
     status: 'current',
     mode: 'snapshot',
+    title: 'Ended allergies',
     code: {
       coding: [
         {
@@ -100,8 +123,8 @@ export function generateAllergies(
       ],
     },
     subject: { reference: patientRef },
-    contained: resolvedResources,
-    entry: resolvedResources.map(r => ({ item: { reference: '#' + r.id } })),
+    ...(resolvedResources.length ? { contained: resolvedResources } : {}),
+    ...listContent(resolvedResources.map(r => '#' + r.id), withheld),
   }
 
   const endedListEntry: fhir3.BundleEntry = {
@@ -109,5 +132,5 @@ export function generateAllergies(
     resource: endedList,
   }
 
-  return { activeEntries, endedListEntry }
+  return { activeEntries, endedListEntry, endedResources: resolvedResources }
 }

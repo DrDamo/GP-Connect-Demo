@@ -334,7 +334,7 @@ The original term text is the text the clinician or user chose or typed.
 
 - Every clinical view follows the "In practice" points: `text`, then the SNOMED CT coding's description display, then its display. Legacy and local codings are used only where there is no SNOMED CT term. `userSelected` decides between codings of the same kind.
 - **Transfer degrade:** `text` holds only the original term. The original code and term are added to the resource's comment or notes, e.g. `Transfer-degraded from SNOMED CT 123456789: Original term`. A `Medication` has no notes, so the line goes on the statements and requests that use it. Where there is nowhere to record it, the code is left unchanged.
-- **Create a Record** writes a picked code as a `userSelected` coding with no `text`, and an uncoded entry as `text` with no `coding`. It does not write description IDs, because its terminology search does not return them.
+- **Create a Record** writes a picked code as a `userSelected` coding with no `text`, and an uncoded entry as `text` with no `coding`. The picked code's term can be chosen: `display` is the preferred term, the coding carries the `descriptionId` of the chosen term, and `descriptionDisplay` is added when that term isn't the preferred one. Where no description data is available, the extension is omitted.
 
 ---
 

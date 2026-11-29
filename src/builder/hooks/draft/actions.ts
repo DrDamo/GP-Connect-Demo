@@ -23,6 +23,8 @@ import type {
   DraftDiaryEntry,
   DraftCodedDataItem,
   DraftDocument,
+  SnomedTermRef,
+  ResolvedAllergyVersion,
 } from '../../types'
 
 // Action types
@@ -30,6 +32,8 @@ import type {
 
 export type DraftAction =
   // Patient / Org
+  | { type: 'SET_SNOMED_TERM'; payload: { key: string; ref: SnomedTermRef } }
+  | { type: 'SET_RESOLVED_ALLERGY_VERSION'; payload: ResolvedAllergyVersion }
   | { type: 'SET_PATIENT'; payload: Partial<DraftPatient> }
   | { type: 'SET_ORGANISATION'; payload: Partial<DraftOrganisation> }
   // Practitioners

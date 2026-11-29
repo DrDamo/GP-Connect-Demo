@@ -18,6 +18,7 @@ import { generateDocuments } from './documents'
 import { generateDomainLists, generateSecondaryLists } from './lists'
 import type { DomainEntries } from './lists'
 import { excludeConfidential } from './security'
+import { applyDescriptionIds } from './descriptions'
 
 export function buildBundle(draft: DraftRecord): fhir3.Bundle {
   const idMap = new TempIdMap(draft)
@@ -44,7 +45,9 @@ export function buildBundle(draft: DraftRecord): fhir3.Bundle {
   }
 
   linkToProblems(draft.medications, 'MedicationStatement')
-  linkToProblems(draft.allergies, 'AllergyIntolerance')
+  // An ended allergy exists only inside a List, so nothing may reference it
+  // directly; problems reach it through their ended-allergies secondary list
+  linkToProblems(draft.allergies.filter(a => a.status !== 'resolved'), 'AllergyIntolerance')
   linkToProblems(draft.consultations, 'Encounter')
   linkToProblems(draft.immunisations, 'Immunization')
   linkToProblems(draft.investigations, 'DiagnosticReport')
@@ -60,7 +63,8 @@ export function buildBundle(draft: DraftRecord): fhir3.Bundle {
     }
   }
 
-  // Build the reference lists for the 10 primary domain Lists — confidential
+  // Build the reference lists for the primary domain Lists (documents have none:
+  // they appear only in the consultation and problem secondary lists) — confidential
   // items are excluded here too (they were never generated as resources, so a
   // reference to one would dangle) and tracked below for the warning code.
   const domainEntries: DomainEntries = {
@@ -75,14 +79,13 @@ export function buildBundle(draft: DraftRecord): fhir3.Bundle {
     referralRefs: excludeConfidential(draft.referrals).map(r => idMap.ref(r._tempId, 'ReferralRequest')),
     diaryEntryRefs: excludeConfidential(draft.diaryEntries).map(d => idMap.ref(d._tempId, 'ProcedureRequest')),
     codedDataRefs: excludeConfidential(draft.codedData).map(c => idMap.ref(c._tempId, 'Observation')),
-    documentRefs: excludeConfidential(draft.documents).map(d => idMap.ref(d._tempId, 'DocumentReference')),
   }
 
   // Which domains had at least one confidential item withheld — drives the
   // "confidential-items" List warning code (see lists.ts).
   const confidentialDomains: Record<string, boolean> = {
     medications: draft.medications.some(m => m.confidential),
-    allergies: draft.allergies.some(a => a.confidential),
+    allergies: draft.allergies.some(a => a.confidential && a.status !== 'resolved'),
     problems: draft.problems.some(p => p.confidential),
     consultations: draft.consultations.some(c => c.confidential),
     immunisations: draft.immunisations.some(i => i.confidential),
@@ -90,7 +93,6 @@ export function buildBundle(draft: DraftRecord): fhir3.Bundle {
     referrals: draft.referrals.some(r => r.confidential),
     diaryEntries: draft.diaryEntries.some(d => d.confidential),
     codedData: draft.codedData.some(c => c.confidential),
-    documents: draft.documents.some(d => d.confidential),
   }
 
   const entries: fhir3.BundleEntry[] = [
@@ -107,12 +109,14 @@ export function buildBundle(draft: DraftRecord): fhir3.Bundle {
     ...generateDocuments(draft, idMap, patientRef),
     ...(allergyResult.endedListEntry ? [allergyResult.endedListEntry] : []),
     ...generateDomainLists(patientRef, domainEntries, confidentialDomains),
-    ...generateSecondaryLists(draft, idMap, patientRef),
+    ...generateSecondaryLists(draft, idMap, patientRef, allergyResult.endedResources),
   ]
 
-  return {
+  const bundle: fhir3.Bundle = {
     resourceType: 'Bundle',
     type: 'collection',
     entry: entries,
   }
+  applyDescriptionIds(bundle, draft.snomedTerms)
+  return bundle
 }

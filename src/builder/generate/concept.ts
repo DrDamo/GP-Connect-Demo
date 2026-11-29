@@ -7,8 +7,7 @@
 //   it would only repeat the user-selected display.
 // - A term with no code is sent as `text` alone.
 //
-// No description ID extension is written: the terminology search returns
-// preferred terms without their description IDs.
+// Description IDs are added to the finished bundle (see descriptions.ts).
 
 export const SNOMED_SYSTEM = 'http://snomed.info/sct'
 

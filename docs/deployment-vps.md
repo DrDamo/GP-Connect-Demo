@@ -159,6 +159,20 @@ The `[tx-proxy] 422 … ECL expression is invalid` warnings in the `gpc` log are
 
 **Local development:** see [Local development](#local-development).
 
+## SNOMED CT description IDs
+
+Create a Record gets description IDs and terms from the SNOMED codelist tool's reference API, over the internal network. It is optional: without it, or while the codelist tool is down or has no description data, records are built without description IDs.
+
+1. In the codelist tool, set `REFERENCE_API_TOKEN` (`openssl rand -hex 32`, kept in `.env` as `CODELIST_REFERENCE_API_TOKEN`) and load the descriptions (its deployment notes).
+2. Add to the `gpc` service:
+   ```yaml
+         REFERENCE_API_URL: http://codelist:3000
+         REFERENCE_API_TOKEN: ${CODELIST_REFERENCE_API_TOKEN}
+   ```
+3. `docker compose config -q && docker compose up -d codelist gpc`
+
+For local development, run the codelist tool on port 3000 and set the same two variables in `server/.env`.
+
 ## Local development
 
 Postgres 18 runs in Docker (`docker-compose.dev.yml`, on port 15432); the app runs on the host so changes reload straight away.

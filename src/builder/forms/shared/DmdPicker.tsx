@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom'
 import { FormField } from './FormField'
 import { useAnchoredDropdown, widenDropdown } from '../../../hooks/useAnchoredDropdown'
 import { InfoHint } from '../../../onboarding/InfoHint'
+import { useTermChoice } from '../../terms/useTermChoice'
+import { TermSelect } from '../../terms/TermSelect'
+import { OtherTerms } from '../../terms/OtherTerms'
 import { terminologyHeaders } from '../../../lib/terminologyAuth'
 import { loadTerminologyConfig as loadConfig, subscribeTerminologyConfig, type TerminologyConfig } from '../../../lib/terminologyConfig'
 
@@ -17,6 +20,7 @@ interface DmdResult {
   display: string
   type: DmdType
   system: string
+  synonyms?: string[]
 }
 
 interface ConceptRef {
@@ -88,6 +92,8 @@ export function DmdPicker({ value, onChange, code, dmdType = 'VMP', label = 'dm+
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [activeIdx, setActiveIdx] = useState(0)
+  /** The result whose other terms are listed */
+  const [expanded, setExpanded] = useState<string | null>(null)
 
   // Dev-only: raw request/response for inspecting dm+d calls without Postman/DevTools
   const [debugInfo, setDebugInfo] = useState<{ url: string; status: number; raw: unknown } | null>(null)
@@ -133,6 +139,7 @@ export function DmdPicker({ value, onChange, code, dmdType = 'VMP', label = 'dm+
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json() as { codes: DmdResult[] }
       setResults(data.codes ?? [])
+      setExpanded(null)
       setIsOpen(true)
       setActiveIdx(0)
     } catch (e) {
@@ -173,9 +180,13 @@ export function DmdPicker({ value, onChange, code, dmdType = 'VMP', label = 'dm+
     triggerSearch(v, activeType)
   }
 
-  const handleSelect = (r: DmdResult) => {
-    onChange({ value: r.display, code: r.code, system: r.system, dmdType: r.type })
+  const changeTerm = (termCode: string, term: string) =>
+    onChange({ value: term, code: termCode, system: 'https://dmd.nhs.uk', dmdType })
+  const chooseDefaultTerm = useTermChoice(config, { code }, changeTerm)
+  const handleSelect = (r: DmdResult, synonym?: string) => {
+    onChange({ value: synonym ?? r.display, code: r.code, system: r.system, dmdType: r.type })
     setIsOpen(false)
+    void chooseDefaultTerm(r.code, r.display, value, synonym)
   }
 
   const handleClearCode = () => {
@@ -286,6 +297,8 @@ export function DmdPicker({ value, onChange, code, dmdType = 'VMP', label = 'dm+
             </div>
           </div>
 
+          {code && <TermSelect config={config} code={code} value={value} onChange={term => changeTerm(code, term)} />}
+
           {error && <p className="mt-1 text-xs text-nhs-red">{error}</p>}
 
           {import.meta.env.DEV && debugInfo && (
@@ -392,13 +405,13 @@ export function DmdPicker({ value, onChange, code, dmdType = 'VMP', label = 'dm+
               className="z-50 max-h-80 overflow-y-auto bg-white dark:bg-canvas border border-nhs-grey-4 dark:border-line-strong rounded-lg shadow-lg"
             >
               {results.map((r, idx) => (
+                <div key={r.code} className="border-b border-nhs-grey-5 dark:border-line last:border-0">
                 <button
-                  key={r.code}
                   type="button"
                   onMouseDown={e => { e.preventDefault(); handleSelect(r) }}
                   onMouseEnter={() => setActiveIdx(idx)}
                   className={
-                    'w-full text-left px-3 py-2 text-sm flex items-start gap-2 border-b border-nhs-grey-5 dark:border-line last:border-0 transition-colors ' +
+                    'w-full text-left px-3 py-2 text-sm flex items-start gap-2 transition-colors ' +
                     (idx === activeIdx ? 'bg-nhs-grey-5 dark:bg-surface' : 'hover:bg-nhs-grey-5 dark:hover:bg-raised')
                   }
                 >
@@ -408,6 +421,13 @@ export function DmdPicker({ value, onChange, code, dmdType = 'VMP', label = 'dm+
                     <span className="text-xs text-nhs-grey-3 font-mono">{r.code}</span>
                   </span>
                 </button>
+                <OtherTerms
+                  terms={r.synonyms ?? []}
+                  open={expanded === r.code}
+                  onToggle={() => setExpanded(expanded === r.code ? null : r.code)}
+                  onPick={term => handleSelect(r, term)}
+                />
+                </div>
               ))}
             </div>,
             document.body,
