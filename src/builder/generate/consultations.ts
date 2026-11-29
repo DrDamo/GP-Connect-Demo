@@ -1,6 +1,7 @@
 import type { DraftRecord, DraftConsultation, DraftConsultationItem, ConsultationLinkKind } from '../types'
 import type { TempIdMap } from '../idMap'
 import { excludeConfidential, nopatMeta } from './security'
+import { requiredSnomedConcept } from './concept'
 
 const SNOMED = 'http://snomed.info/sct'
 const COMMENT_NOTE_CODE = '37331000000100'
@@ -109,16 +110,7 @@ function makeCodedObservation(
     resourceType: 'Observation',
     id,
     status: 'final',
-    code: {
-      coding: [
-        {
-          system: SNOMED,
-          ...(item.snomedCode ? { code: item.snomedCode } : {}),
-          ...(item.description ? { display: item.description } : {}),
-        },
-      ],
-      ...(item.description ? { text: item.description } : {}),
-    },
+    code: requiredSnomedConcept(item.snomedCode, item.description),
     subject: { reference: patientRef },
     ...(item.date ? { effectiveDateTime: item.date } : {}),
     ...(numericValue !== undefined

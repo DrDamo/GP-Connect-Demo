@@ -116,7 +116,7 @@ function MedicationRow({ med, record, selected, selectedIssueId, onSelect, onSel
       >
         <td className="py-2.5 px-3">
           <div className="font-medium text-nhs-grey-1 text-sm">
-            <DegradedTermText text={med.drugName} />
+            <DegradedTermText id={med.id} text={med.drugName} />
             <CodeStatusBadge status={med.snomedCode ? record.snomedStatus?.[med.snomedCode] : undefined} />
           </div>
         </td>

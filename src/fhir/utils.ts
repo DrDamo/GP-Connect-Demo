@@ -81,16 +81,12 @@ export function hasNopatSecurity(resource: { meta?: fhir3.Meta } | undefined): b
   return (resource?.meta?.security ?? []).some(s => s.code === 'NOPAT')
 }
 
+const SNOMED_CT = 'http://snomed.info/sct'
+
 /** Extract SNOMED CT code from a coding array, preferring system='http://snomed.info/sct' over coding[0].
  *  Needed because EMIS places proprietary/Read v2 codes as coding[0] with SNOMED as coding[1]. */
 export function extractSnomedCode(codings: fhir3.Coding[] | undefined): string | undefined {
-  if (!codings?.length) return undefined
-  return codings.find(c => c.system === 'http://snomed.info/sct')?.code ?? codings[0].code
-}
-
-export function extractSnomedDisplay(codings: fhir3.Coding[] | undefined): string | undefined {
-  if (!codings?.length) return undefined
-  return codings.find(c => c.system === 'http://snomed.info/sct')?.display ?? codings[0].display
+  return preferredCoding(codings)?.code
 }
 
 // GP Connect (STU3) carries the SNOMED description display via the complex
@@ -100,9 +96,10 @@ export function extractSnomedDisplay(codings: fhir3.Coding[] | undefined): strin
 //   { url: 'descriptionId', valueId: '...' },
 //   { url: 'descriptionDisplay', valueString: '...' },
 // ] }. This is the CareConnect/GP Connect STU3 shape (confirmed against a
-// real EMIS-exported bundle); the UK Core R4 IG names an equivalent
-// extension slightly differently, but this app only ever sees STU3 data.
-const CODING_SCT_DESC_ID_EXT = 'Extension-coding-sctdescid'
+// real EMIS-exported bundle). The host varies by supplier, and the GP Connect
+// guidance itself also spells the name "Extension-codingsctdescid" and
+// "Extensioncoding-sctdescid", so all three are accepted.
+const CODING_SCT_DESC_ID_EXT = /Extension-?coding-?sctdescid$/i
 
 // EMIS also sends, on dosage site codings in STU3 bundles, a flat variant:
 // a flat `coding-sctdescid` (valueId only) alongside a separate UK Core
@@ -111,44 +108,49 @@ const CODING_SCT_DESC_ID_EXT = 'Extension-coding-sctdescid'
 const UKCORE_SCT_DESC_DISPLAY_EXT = 'Extension-UKCore-CodingSCTDescDisplay'
 
 function findDescriptionDisplay(coding: fhir3.Coding): string | undefined {
-  const wrapper = getExtensionValue(coding.extension, CODING_SCT_DESC_ID_EXT)
+  const wrapper = coding.extension?.find(e => CODING_SCT_DESC_ID_EXT.test(e.url ?? ''))
   const subExtensions = (wrapper as unknown as { extension?: fhir3.Extension[] } | undefined)?.extension
   const valueString = subExtensions?.find(e => e.url === 'descriptionDisplay')?.valueString
     ?? getExtensionValue(coding.extension, UKCORE_SCT_DESC_DISPLAY_EXT)?.valueString
   return typeof valueString === 'string' && valueString ? valueString : undefined
 }
 
-// A coding counts as "the one the user selected" if it says so explicitly,
-// or — per the UK Core guidance below — if userSelected is simply absent
-// and it's the only coding present (nothing else it could have been).
-function isEffectivelyUserSelected(coding: fhir3.Coding, codingCount: number): boolean {
-  if (coding.userSelected === true) return true
-  return coding.userSelected === undefined && codingCount === 1
+/** The SNOMED CT coding if there is one, else the first coding. Legacy (Read v2,
+ *  CTV3) and local (e.g. EGTON) codings are ignored where a SNOMED CT mapping exists. */
+export function preferredCoding(codings: fhir3.Coding[] | undefined): fhir3.Coding | undefined {
+  return codings?.find(c => c.system === SNOMED_CT) ?? codings?.[0]
+}
+
+// The best term among some codings: a description display (the chosen synonym)
+// beats a display (the preferred term).
+function codingTerm(codings: fhir3.Coding[]): string | undefined {
+  return codings.map(findDescriptionDisplay).find(Boolean) ?? codings.map(c => c.display).find(Boolean)
 }
 
 /**
- * Original term text precedence per the UK Core CodeableConcept guidance —
- * https://simplifier.net/guide/uk-core-implementation-guide/home/guidance/codeableconcept-guidance.html?version=1.0.0#Original-term-text
- * 1. CodeableConcept.text, if present.
- * 2. The user-selected coding's description-display extension, if present.
- * 3. The user-selected coding's display.
- * 4. (Not covered by the guidance — a fallback for when no coding is
- *    identifiably user-selected) the SNOMED CT coding's display, or the
- *    first coding's display.
+ * The term to display for a CodeableConcept — the GP Connect "Original term
+ * text" rules:
+ * https://simplifier.net/guide/gpconnect-data-model/Home/Build/Codeable-Concept#Original-term-text
+ * 1. CodeableConcept.text, which beats everything (used where the wording can't
+ *    be expressed by a concept ID or description ID).
+ * 2. The coding's description display extension — the chosen synonym.
+ * 3. The coding's display — the preferred term.
+ *
+ * Rules 2 and 3 are read from the SNOMED CT coding whenever there is one, so
+ * legacy and local codings are ignored even if flagged userSelected. userSelected
+ * only decides between codings of the same standing, and is often not populated.
+ * (It is also accepted as the string "true", as the guidance's examples send it.)
  */
 export function extractOriginalTermText(cc: fhir3.CodeableConcept | undefined): string | undefined {
   if (!cc) return undefined
   if (cc.text) return cc.text
 
   const codings = cc.coding ?? []
-  const selected = codings.find(c => isEffectivelyUserSelected(c, codings.length))
-  if (selected) {
-    const descDisplay = findDescriptionDisplay(selected)
-    if (descDisplay) return descDisplay
-    if (selected.display) return selected.display
-  }
-
-  return extractSnomedDisplay(codings)
+  const snomed = codings.filter(c => c.system === SNOMED_CT)
+  const candidates = snomed.length ? snomed : codings
+  return codingTerm(candidates.filter(c => String(c.userSelected) === 'true'))
+    ?? codingTerm(candidates)
+    ?? codingTerm(codings)
 }
 
 export function getOrganisationName(bundle: fhir3.Bundle): string | undefined {
@@ -298,7 +300,7 @@ export function extractPatientInfo(bundle: fhir3.Bundle): GpConnectPatient | und
   )
   const nhsVerifyCoding = nhsVerifyExt?.valueCodeableConcept?.coding?.[0]
   const nhsNumberVerified = nhsVerifyCoding !== undefined ? nhsVerifyCoding.code === '01' : undefined
-  const nhsNumberVerificationDisplay = nhsVerifyCoding?.display as string | undefined
+  const nhsNumberVerificationDisplay = extractOriginalTermText(nhsVerifyExt?.valueCodeableConcept)
 
   const name = patient.name?.[0]
   const prefix = (name?.prefix ?? []).join(' ') || undefined
@@ -310,8 +312,8 @@ export function extractPatientInfo(bundle: fhir3.Bundle): GpConnectPatient | und
   // Registration extension
   const regExt = (patient.extension ?? []).find(e => e.url?.includes('RegistrationDetails'))
   const regSubExts: fhir3.Extension[] = regExt?.extension ?? []
-  const registrationType = regSubExts.find(e => e.url === 'registrationType')
-    ?.valueCodeableConcept?.coding?.[0]?.display as string | undefined
+  const registrationType = extractOriginalTermText(
+    regSubExts.find(e => e.url === 'registrationType')?.valueCodeableConcept)
   const regPeriodStart = regSubExts.find(e => e.url === 'registrationPeriod')
     ?.valuePeriod?.start as string | undefined
   const registrationStart = formatDate(regPeriodStart)
@@ -363,12 +365,12 @@ export function extractPatientInfo(bundle: fhir3.Bundle): GpConnectPatient | und
   const preferredCommSubExts =
     commSubExtsList.find(subs => subs.find(s => s.url === 'preferred')?.valueBoolean === true) ??
     commSubExtsList[0] ?? []
-  const preferredLanguage = preferredCommSubExts.find(e => e.url === 'language')
-    ?.valueCodeableConcept?.coding?.[0]?.display as string | undefined
-  const communicationProficiency = preferredCommSubExts.find(e => e.url === 'communicationProficiency')
-    ?.valueCodeableConcept?.coding?.[0]?.display as string | undefined
-  const modeOfCommunication = preferredCommSubExts.find(e => e.url === 'modeOfCommunication')
-    ?.valueCodeableConcept?.coding?.[0]?.display as string | undefined
+  const preferredLanguage = extractOriginalTermText(
+    preferredCommSubExts.find(e => e.url === 'language')?.valueCodeableConcept)
+  const communicationProficiency = extractOriginalTermText(
+    preferredCommSubExts.find(e => e.url === 'communicationProficiency')?.valueCodeableConcept)
+  const modeOfCommunication = extractOriginalTermText(
+    preferredCommSubExts.find(e => e.url === 'modeOfCommunication')?.valueCodeableConcept)
   const interpreterRequired = preferredCommSubExts.find(e => e.url === 'interpreterRequired')
     ?.valueBoolean as boolean | undefined
 

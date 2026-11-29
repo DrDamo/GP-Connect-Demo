@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { DegradeOriginsContext } from './clinical/degradeContext'
+import { degradeOriginsById } from '../fhir/degradeNote'
 import type { GpConnectBundle } from '../fhir/types'
 import { CodeMirrorView } from './CodeMirrorView'
 import type { CodeMirrorViewHandle } from './CodeMirrorView'
@@ -112,6 +114,7 @@ export function InspectorView({ record, source, format, jumpToId, onJumpHandled,
   }, [selectionPopup])
 
   const lineIndex = useMemo(() => buildResourceLineIndex(source), [source])
+  const degradeOrigins = useMemo(() => degradeOriginsById(record.fhir), [record])
   const domainWarnings = useDomainWarnings(record)
   const selectedMed = record.medications.find(m => m.id === selectedId) ?? null
 
@@ -448,6 +451,7 @@ export function InspectorView({ record, source, format, jumpToId, onJumpHandled,
             {domainWarnings[activeDomain] && (
               <DomainWarningBanner warning={domainWarnings[activeDomain]!} />
             )}
+            <DegradeOriginsContext.Provider value={degradeOrigins}>
             {activeDomain === 'medications' && (
               <MedicationsView
                 record={record}
@@ -504,6 +508,7 @@ export function InspectorView({ record, source, format, jumpToId, onJumpHandled,
                 onJumpToRecord={handleJumpToRecord}
               />
             )}
+            </DegradeOriginsContext.Provider>
           </div>
         </div>
       </div>

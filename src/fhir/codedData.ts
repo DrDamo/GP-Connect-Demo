@@ -7,6 +7,7 @@ type ObsLike = fhir3.Observation & {
     code?: fhir3.CodeableConcept
     valueQuantity?: fhir3.Quantity
     valueString?: string
+    valueCodeableConcept?: fhir3.CodeableConcept
     referenceRange?: Array<{ low?: fhir3.Quantity; high?: fhir3.Quantity }>
     interpretation?: fhir3.CodeableConcept
   }>
@@ -134,7 +135,9 @@ export function extractCodedData(bundle: fhir3.Bundle): GpConnectCodedDataItem[]
       const components: GpConnectObservationComponent[] | undefined = obs.component?.length
         ? obs.component.map(c => ({
             name: extractOriginalTermText(c.code) ?? 'Component',
-            value: c.valueQuantity?.value !== undefined ? String(c.valueQuantity.value) : c.valueString,
+            value: c.valueQuantity?.value !== undefined
+              ? String(c.valueQuantity.value)
+              : c.valueString ?? extractOriginalTermText(c.valueCodeableConcept),
             unit: c.valueQuantity?.unit,
             interpretation: extractOriginalTermText(c.interpretation),
           }))

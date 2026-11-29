@@ -26,7 +26,7 @@ interface Props {
 
 const COLUMNS: DomainColumn<GpConnectReferral>[] = [
   { label: 'Date', render: item => item.date ?? 'Unknown' },
-  { label: 'Reason', render: item => item.reason ? <DegradedTermText text={item.reason} /> : '—' },
+  { label: 'Reason', render: item => item.reason ? <DegradedTermText id={item.id} text={item.reason} /> : '—' },
   {
     label: 'Priority',
     render: item => item.priority

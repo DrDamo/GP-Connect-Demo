@@ -27,7 +27,7 @@ interface Props {
 const COLUMNS: DomainColumn<GpConnectDiaryEntry>[] = [
   { label: 'Recorded date', className: 'w-32', render: item => item.date ?? 'Unknown' },
   { label: 'Start date',    className: 'w-32', render: item => item.occurrenceStart ?? '—' },
-  { label: 'Description',  render: item => <span className="font-medium text-nhs-grey-1"><DegradedTermText text={item.description} /></span> },
+  { label: 'Description',  render: item => <span className="font-medium text-nhs-grey-1"><DegradedTermText id={item.id} text={item.description} /></span> },
   {
     label: 'Priority',
     className: 'w-28',

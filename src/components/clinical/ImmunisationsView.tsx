@@ -12,9 +12,9 @@ import { SearchFilterBox } from './SearchFilterBox'
 
 function immunisationSearchText(imm: GpConnectImmunisation): string {
   return [
-    imm.vaccine, imm.dateGiven, imm.dateRecorded, imm.vaccinationProcedureDisplay, imm.vaccinationProcedureText,
+    imm.vaccine, imm.dateGiven, imm.dateRecorded, imm.vaccinationProcedureDisplay, imm.vaccinationProcedureCodedTerm,
     imm.vaccinationProcedureCode, imm.vaccineCodeDisplay, imm.administeringPractitioner, imm.enteringPractitioner,
-    imm.route, imm.siteDisplay, imm.siteCode, imm.locationName, imm.explanationCode, imm.explanationDisplay,
+    imm.route, imm.site, imm.siteDisplay, imm.siteCode, imm.locationName, imm.explanationCode, imm.explanationDisplay,
     imm.explanationText, imm.batchNumber, imm.expirationDate, imm.status, ...imm.notes,
     imm.vaccineCodeSnomed, ...(imm.targetDiseases ?? []).flatMap(t => [t.term, t.snomedCode]),
   ].filter(Boolean).join(' ').toLowerCase()
@@ -61,15 +61,15 @@ const COLUMNS: DomainColumn<GpConnectImmunisation>[] = [
     // own), this holds their coded term instead, tagged as such.
     render: item => item.entryType === 'observation' ? (
       <span className="flex items-center gap-1.5">
-        <span className="font-medium text-nhs-grey-1"><DegradedTermText text={item.vaccinationProcedureDisplay} /></span>
+        <span className="font-medium text-nhs-grey-1"><DegradedTermText id={item.id} text={item.vaccinationProcedureDisplay} /></span>
         <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-nhs-grey-5 text-nhs-grey-2 border border-nhs-grey-4 font-medium">
           Observation
         </span>
         <InfoHint topic="clinical.immunisations.observation-badge" />
       </span>
     ) : (
-      item.vaccinationProcedureDisplay ?? item.vaccinationProcedureText
-        ? <DegradedTermText text={item.vaccinationProcedureDisplay ?? item.vaccinationProcedureText} />
+      item.vaccinationProcedureDisplay
+        ? <DegradedTermText id={item.id} text={item.vaccinationProcedureDisplay} />
         : '—'
     ),
   },
@@ -79,7 +79,7 @@ const COLUMNS: DomainColumn<GpConnectImmunisation>[] = [
     // NullFlavor placeholder, and Observations have no vaccineCode at all.
     render: item => item.entryType === 'observation' ? '' : (
       <span className="font-medium text-nhs-grey-1">
-        <DegradedTermText text={item.vaccineCodeDisplay} />
+        <DegradedTermText id={item.id} text={item.vaccineCodeDisplay} />
         {item.vaccineCodeMissing && <span className={item.vaccineCodeDisplay ? 'ml-1.5' : ''}><NotSuppliedTag field="vaccineCode" /></span>}
       </span>
     ),
@@ -142,6 +142,12 @@ function ImmunisationDetail({ immunisation, bundle, onJumpToSource, onJumpToReco
       <div className="space-y-1 pt-1 border-t border-nhs-blue/20">
         <span className="text-xs text-nhs-grey-3 uppercase tracking-wide">Procedure</span>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(20rem,calc(50%_-_1rem))),1fr))] gap-x-8 gap-y-1.5">
+          {immunisation.vaccinationProcedureDisplay && (
+            <DetailRow label="Procedure" value={<DegradedTermText id={immunisation.id} text={immunisation.vaccinationProcedureDisplay} />} />
+          )}
+          {immunisation.vaccinationProcedureCodedTerm && immunisation.vaccinationProcedureCodedTerm !== immunisation.vaccinationProcedureDisplay && (
+            <DetailRow label="SNOMED term" value={immunisation.vaccinationProcedureCodedTerm} />
+          )}
           {immunisation.vaccinationProcedureCode && (
             <DetailRow label="SNOMED code" value={
               <SnomedCodeChip code={immunisation.vaccinationProcedureCode} status={bundle.snomedStatus?.[immunisation.vaccinationProcedureCode]} />
@@ -156,7 +162,8 @@ function ImmunisationDetail({ immunisation, bundle, onJumpToSource, onJumpToReco
           <DetailRow label="Date given"    value={immunisation.dateGiven} />
           <DetailRow label="Date recorded" value={immunisation.dateRecorded} />
           <DetailRow label="Route"         value={immunisation.route} />
-          {immunisation.siteDisplay && <DetailRow label="Site (display)" value={immunisation.siteDisplay} />}
+          {immunisation.site && <DetailRow label="Site" value={<DegradedTermText id={immunisation.id} text={immunisation.site} />} />}
+          {immunisation.siteDisplay && immunisation.siteDisplay !== immunisation.site && <DetailRow label="Site (coded term)" value={immunisation.siteDisplay} />}
           {immunisation.siteCode    && <DetailRow label="Site (code)"    value={<span className="font-mono">{immunisation.siteCode}</span>} />}
           {immunisation.locationName && <DetailRow label="Location" value={immunisation.locationName} />}
           <DetailRow label="Administered by" value={
@@ -183,8 +190,8 @@ function ImmunisationDetail({ immunisation, bundle, onJumpToSource, onJumpToReco
             {immunisation.explanationIsReasonNotGiven ? 'Reason not given' : 'Explanation'}
           </span>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(20rem,calc(50%_-_1rem))),1fr))] gap-x-8 gap-y-1.5">
-            {immunisation.explanationText    && <DetailRow label="Text"    value={immunisation.explanationText} />}
-            {immunisation.explanationDisplay && <DetailRow label="Display" value={immunisation.explanationDisplay} />}
+            {immunisation.explanationText    && <DetailRow label="Reason" value={<DegradedTermText id={immunisation.id} text={immunisation.explanationText} />} />}
+            {immunisation.explanationDisplay && immunisation.explanationDisplay !== immunisation.explanationText && <DetailRow label="Coded term" value={immunisation.explanationDisplay} />}
             {immunisation.explanationCode    && <DetailRow label="Code"    value={<span className="font-mono">{immunisation.explanationCode}</span>} />}
           </div>
         </div>
@@ -198,7 +205,7 @@ function ImmunisationDetail({ immunisation, bundle, onJumpToSource, onJumpToReco
             {isImmunization ? (
               <DetailRow label="Vaccine code" value={
                 <span className="inline-flex flex-wrap items-center gap-1.5">
-                  {immunisation.vaccineCodeDisplay && <DegradedTermText text={immunisation.vaccineCodeDisplay} />}
+                  {immunisation.vaccineCodeDisplay && <DegradedTermText id={immunisation.id} text={immunisation.vaccineCodeDisplay} />}
                   {immunisation.vaccineCodeSnomed && (
                     <SnomedCodeChip code={immunisation.vaccineCodeSnomed} status={bundle.snomedStatus?.[immunisation.vaccineCodeSnomed]} />
                   )}

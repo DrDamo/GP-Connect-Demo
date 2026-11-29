@@ -41,7 +41,7 @@ const COLUMNS: DomainColumn<GpConnectInvestigation>[] = [
   { label: 'Date', className: 'w-28', render: item => item.date ?? 'Unknown' },
   {
     label: 'Report',
-    render: item => <span className="font-medium text-nhs-grey-1"><DegradedTermText text={item.name} /></span>,
+    render: item => <span className="font-medium text-nhs-grey-1"><DegradedTermText id={item.id} text={item.name} /></span>,
   },
   {
     label: 'Flag',

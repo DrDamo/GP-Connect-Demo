@@ -263,7 +263,8 @@ export interface GpConnectImmunisation {
   snomedCode?: string
   vaccinationProcedureCode?: string
   vaccinationProcedureDisplay?: string
-  vaccinationProcedureText?: string
+  /** The SNOMED coding's own display, which may differ from the original term. */
+  vaccinationProcedureCodedTerm?: string
   vaccineCodeDisplay?: string
   /** SNOMED code from vaccineCode itself (undefined when absent or a NullFlavor placeholder). */
   vaccineCodeSnomed?: string

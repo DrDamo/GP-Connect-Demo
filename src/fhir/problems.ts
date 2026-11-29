@@ -1,5 +1,5 @@
 import type { GpConnectProblem, GpConnectLinkedItem, GpConnectRelatedProblem } from './types'
-import { getEntries, resolveReference, formatDate, getExtensionValue, resolvePractitionerRef, extractSnomedCode, extractOriginalTermText, extractId, fhirDateKey, hasNopatSecurity } from './utils'
+import { getEntries, resolveReference, formatDate, getExtensionValue, resolvePractitionerRef, extractSnomedCode, extractOriginalTermText, extractId, fhirDateKey, hasNopatSecurity, resolveItemDisplay } from './utils'
 
 /** The fields resolveLinkedDescription reads, across the types it labels. */
 interface LinkedResourceFields {
@@ -19,7 +19,7 @@ function resolveLinkedDescription(bundle: fhir3.Bundle, resourceType: string, id
     case 'Observation':
       return extractOriginalTermText(resource.code)
     case 'Encounter':
-      return (resource.type as fhir3.CodeableConcept[] | undefined)?.[0]?.text ?? formatDate(resource.period?.start)
+      return extractOriginalTermText((resource.type as fhir3.CodeableConcept[] | undefined)?.[0]) ?? formatDate(resource.period?.start)
     case 'MedicationRequest':
     case 'MedicationStatement': {
       const medRef = resource.medicationReference?.reference
@@ -35,8 +35,9 @@ function resolveLinkedDescription(bundle: fhir3.Bundle, resourceType: string, id
       return extractOriginalTermText(resource.code)
     case 'ReferralRequest':
       return resource.description ?? extractOriginalTermText(resource.type as fhir3.CodeableConcept | undefined)
+        ?? resolveItemDisplay(bundle, `${resourceType}/${id}`)
     default:
-      return undefined
+      return resolveItemDisplay(bundle, `${resourceType}/${id}`)
   }
 }
 

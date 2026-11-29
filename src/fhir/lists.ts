@@ -85,7 +85,8 @@ export function extractLists(bundle: fhir3.Bundle): GpConnectList[] {
         const resourceType = isLocal
           ? ((containedResource as unknown as { resourceType?: string })?.resourceType ?? '')
           : (ref?.split('/')[0] ?? '')
-        const display = e.item.display ?? (isLocal ? resolved : resolveItemDisplay(bundle, ref))
+        // The record's own original term wins over the label on the reference.
+        const display = (isLocal ? resolved : resolveItemDisplay(bundle, ref)) ?? e.item.display
         const flag = extractOriginalTermText(e.flag)
 
         return {

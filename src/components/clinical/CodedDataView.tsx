@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { GpConnectBundle, GpConnectCodedDataItem } from '../../fhir/types'
 import { formatCodedDataValue } from '../../fhir/utils'
 import { DomainTable, DegradedTermText } from './DomainTable'
-import { hasDegradeMarker } from './degradedText'
+import { useDegradeOrigin } from './degradeContext'
 import { SnomedCodeChip } from './SnomedDetailPopup'
 import type { DomainColumn } from './DomainTable'
 import { ReferencedResources } from './ReferencedResources'
@@ -28,6 +28,13 @@ interface Props {
   onJumpToRecord?: (domain: DomainId, id: string) => void
 }
 
+// Arrived already degraded; entries this app degraded are tagged by
+// DegradedTermText instead.
+function ReceivedDegradeTag({ id, text }: { id: string; text: string }) {
+  if (useDegradeOrigin(id, text)) return null
+  return <span className="inline-block ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-200 font-medium leading-none align-middle">Degrade</span>
+}
+
 const COLUMNS: DomainColumn<GpConnectCodedDataItem>[] = [
   {
     label: 'Date',
@@ -39,10 +46,8 @@ const COLUMNS: DomainColumn<GpConnectCodedDataItem>[] = [
     render: item => (
       <div>
         <div className="font-medium text-nhs-grey-1">
-          <DegradedTermText text={item.description} />
-          {item.isTransferDegraded && !hasDegradeMarker(item.description) && (
-            <span className="inline-block ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-200 font-medium leading-none align-middle">Degrade</span>
-          )}
+          <DegradedTermText id={item.id} text={item.description} />
+          {item.isTransferDegraded && <ReceivedDegradeTag id={item.id} text={item.description} />}
           {item.group && (
             <span
               className="inline-block ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-nhs-grey-5 text-nhs-grey-2 border border-nhs-grey-4 font-medium leading-none align-middle"

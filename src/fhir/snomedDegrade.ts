@@ -1,5 +1,6 @@
 import type { ValidationIssue, SnomedStatusMap } from './types'
 import { extractOriginalTermText } from './utils'
+import { addDegradeNote, canHoldDegradeNote, formatDegradeNote } from './degradeNote'
 import { terminologyHeaders } from '../lib/terminologyAuth'
 import { terminologyServer } from '../lib/terminologyConfig'
 
@@ -10,7 +11,8 @@ import { terminologyServer } from '../lib/terminologyConfig'
 // terminology server. A concept ID that doesn't resolve is rewritten to the
 // appropriate "Transfer-degraded ..." SNOMED concept (per GP2GP/UK Core
 // guidance for codes a receiving system doesn't recognise), with the
-// original code and term preserved in CodeableConcept.text.
+// original term in CodeableConcept.text and the original code and term kept in
+// the resource's comment or notes (see degradeNote.ts).
 // ---------------------------------------------------------------------------
 
 export const SNOMED_SYSTEM = 'http://snomed.info/sct'
@@ -48,6 +50,8 @@ export interface SnomedCodingRef {
   path: string
   codeableConcept: { coding?: unknown[]; text?: string }
   coding: { system?: string; code?: string; display?: string; userSelected?: boolean }
+  /** The resource holding the coding — a contained resource where there is one. */
+  resource: AnyResource
 }
 
 /**
@@ -60,13 +64,14 @@ export interface SnomedCodingRef {
 export function findSnomedCodings(bundle: fhir3.Bundle): SnomedCodingRef[] {
   const refs: SnomedCodingRef[] = []
 
-  function walk(obj: unknown, path: string, resourceType: string, resourceId: string | undefined) {
+  function walk(obj: unknown, path: string, resourceType: string, resourceId: string | undefined, holder: AnyResource) {
     if (!obj || typeof obj !== 'object') return
     if (Array.isArray(obj)) {
-      obj.forEach((item, i) => walk(item, `${path}[${i}]`, resourceType, resourceId))
+      obj.forEach((item, i) => walk(item, `${path}[${i}]`, resourceType, resourceId, holder))
       return
     }
     const record = obj as Record<string, unknown>
+    const owner = typeof record.resourceType === 'string' ? record as unknown as AnyResource : holder
     if (Array.isArray(record.coding)) {
       for (const coding of record.coding as SnomedCodingRef['coding'][]) {
         if (coding && coding.system === SNOMED_SYSTEM && coding.code) {
@@ -76,46 +81,71 @@ export function findSnomedCodings(bundle: fhir3.Bundle): SnomedCodingRef[] {
             path,
             codeableConcept: record as SnomedCodingRef['codeableConcept'],
             coding,
+            resource: owner,
           })
         }
       }
     }
     for (const [key, value] of Object.entries(record)) {
-      if (key !== 'coding') walk(value, `${path}.${key}`, resourceType, resourceId)
+      if (key !== 'coding') walk(value, `${path}.${key}`, resourceType, resourceId, owner)
     }
   }
 
   for (const entry of bundle.entry ?? []) {
     const resource = entry.resource as (fhir3.Resource & AnyResource) | undefined
     if (!resource) continue
-    walk(resource, `${resource.resourceType}/${resource.id ?? '(no id)'}`, resource.resourceType, resource.id)
+    walk(resource, `${resource.resourceType}/${resource.id ?? '(no id)'}`, resource.resourceType, resource.id, resource)
   }
 
   return refs
 }
 
+// Where to write a coding's degrade note: its own resource, or — for a
+// Medication, which has no notes — the statements and requests that use it.
+function noteHolders(bundle: fhir3.Bundle, resource: AnyResource): AnyResource[] {
+  if (canHoldDegradeNote(resource.resourceType)) return [resource]
+  if (resource.resourceType !== 'Medication' || !resource.id) return []
+  return (bundle.entry ?? [])
+    .map(e => e.resource as (AnyResource & { medicationReference?: fhir3.Reference }) | undefined)
+    .filter((r): r is AnyResource => r?.medicationReference?.reference?.split('/').pop() === resource.id)
+}
+
 /**
  * Rewrites an invalid SNOMED coding to the appropriate transfer-degraded
- * concept, preserving the original code/term in CodeableConcept.text.
- * `allergyCategory` disambiguates drug vs non-drug allergy degrade codes
- * (only meaningful when ref.resourceType === 'AllergyIntolerance').
+ * concept. CodeableConcept.text keeps the original term, and the original code
+ * and term are added to the resource's comment or notes. Returns false, leaving
+ * the coding untouched, where there is nowhere to keep the original.
  */
-export function degradeCoding(ref: SnomedCodingRef, allergyCategory?: string[]): void {
-  const originalCode = ref.coding.code
-  const originalTerm = extractOriginalTermText(ref.codeableConcept as unknown as fhir3.CodeableConcept) ?? 'Unknown term'
+export function degradeCoding(bundle: fhir3.Bundle, ref: SnomedCodingRef): boolean {
+  const holders = noteHolders(bundle, ref.resource)
+  if (!holders.length) return false
+
+  const originalCode = ref.coding.code!
+  const originalTerm = extractOriginalTermText(ref.codeableConcept as unknown as fhir3.CodeableConcept)
+  const line = formatDegradeNote(originalCode, originalTerm, ref.coding.display)
 
   let degrade: DegradeCode
-  if (ref.resourceType === 'AllergyIntolerance') {
-    degrade = allergyCategory?.includes('medication') ? DRUG_ALLERGY_DEGRADE : NON_DRUG_ALLERGY_DEGRADE
+  if (ref.resource.resourceType === 'AllergyIntolerance') {
+    const category = (ref.resource as AnyResource & { category?: string[] }).category
+    degrade = category?.includes('medication') ? DRUG_ALLERGY_DEGRADE : NON_DRUG_ALLERGY_DEGRADE
   } else {
-    degrade = RESOURCE_TYPE_DEGRADE_CODES[ref.resourceType] ?? GENERIC_DEGRADE
+    degrade = RESOURCE_TYPE_DEGRADE_CODES[ref.resource.resourceType] ?? GENERIC_DEGRADE
   }
 
   ref.coding.system = SNOMED_SYSTEM
   ref.coding.code = degrade.code
   ref.coding.display = degrade.display
-  ref.coding.userSelected = false
-  ref.codeableConcept.text = `${originalTerm} (degraded from SNOMED CT ${originalCode})`
+  // The old concept's description no longer applies, and userSelected is never
+  // sent as false (absence means false).
+  delete ref.coding.userSelected
+  const withExt = ref.coding as fhir3.Coding
+  const kept = withExt.extension?.filter(e => !/sctdesc/i.test(e.url ?? ''))
+  if (kept?.length) withExt.extension = kept
+  else delete withExt.extension
+
+  if (originalTerm) ref.codeableConcept.text = originalTerm
+  for (const holder of holders) addDegradeNote(holder, line)
+  return true
 }
 
 // ---------------------------------------------------------------------------
@@ -270,13 +300,6 @@ export async function validateSnomedCodes(bundle: fhir3.Bundle): Promise<SnomedV
   return { refs, invalidRefs, uniqueCodesChecked: uniqueCodes.length, uncheckedCodes, checkFailed: false }
 }
 
-function findAllergyCategory(bundle: fhir3.Bundle, resourceId: string | undefined): string[] | undefined {
-  return (bundle.entry ?? [])
-    .map(e => e.resource as (fhir3.AllergyIntolerance & { id?: string }) | undefined)
-    .find(r => r?.resourceType === 'AllergyIntolerance' && r.id === resourceId)
-    ?.category as unknown as string[] | undefined
-}
-
 function termSuffixFor(ref: SnomedCodingRef): string {
   const originalTerm = extractOriginalTermText(ref.codeableConcept as unknown as fhir3.CodeableConcept)
   return originalTerm ? ` ("${originalTerm}")` : ''
@@ -285,30 +308,38 @@ function termSuffixFor(ref: SnomedCodingRef): string {
 /**
  * Mutates the bundle to transfer-degrade every ref in `invalidRefs`, exactly
  * as a real GP2GP-receiving consumer system would with codes it doesn't
- * recognise, preserving the original code/term in CodeableConcept.text.
+ * recognise, keeping the original code and term (see degradeCoding).
  */
 export function applyTransferDegrade(bundle: fhir3.Bundle, invalidRefs: SnomedCodingRef[]): { issues: ValidationIssue[]; degradedCount: number } {
   const issues: ValidationIssue[] = []
+  let degradedCount = 0
   for (const ref of invalidRefs) {
-    const code = ref.coding.code
+    const code = ref.coding.code!
     const originalTerm = extractOriginalTermText(ref.codeableConcept as unknown as fhir3.CodeableConcept)
     const termSuffix = termSuffixFor(ref)
-    const allergyCategory = ref.resourceType === 'AllergyIntolerance' ? findAllergyCategory(bundle, ref.resourceId) : undefined
-    degradeCoding(ref, allergyCategory)
+    const at = { path: ref.path, resourceId: ref.resourceId }
+    if (!degradeCoding(bundle, ref)) {
+      issues.push({
+        severity: 'warning',
+        message: `SNOMED CT code "${code}"${termSuffix} is not a valid concept — kept unchanged, as this ${ref.resource.resourceType} has nowhere to record the original code`,
+        ...at,
+      })
+      continue
+    }
+    degradedCount++
     issues.push({
       severity: 'warning',
       message: `SNOMED CT code "${code}"${termSuffix} is not a valid concept — degraded to "${ref.coding.code} ${ref.coding.display}"`,
-      path: ref.path,
-      resourceId: ref.resourceId,
+      ...at,
       snomedDegrade: {
-        originalCode: code!,
+        originalCode: code,
         originalDisplay: originalTerm,
         degradedCode: ref.coding.code!,
         degradedDisplay: ref.coding.display!,
       },
     })
   }
-  return { issues, degradedCount: invalidRefs.length }
+  return { issues, degradedCount }
 }
 
 /**

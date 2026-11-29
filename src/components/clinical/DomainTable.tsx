@@ -1,4 +1,4 @@
-import { DEGRADED_TEXT_PATTERN } from './degradedText'
+import { useDegradeOrigin } from './degradeContext'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type React from 'react'
@@ -94,11 +94,6 @@ export function CodeStatusBadge({ status }: { status?: CodeStatus }) {
   )
 }
 
-// Matches the marker degradeCoding() (src/fhir/snomedDegrade.ts) appends to
-// CodeableConcept.text when a SNOMED CT concept ID can't be verified — kept
-// in the FHIR text itself so the original code/term survives even outside
-// this app, and parsed back out here purely for display styling.
-
 // Amber "Degrade" tag — matches the pre-existing badge used elsewhere for
 // GP2GP records that arrived already degraded (see CodedDataView.tsx /
 // InvestigationsView.tsx), reused here for codes THIS app degraded on
@@ -138,19 +133,18 @@ function DegradeBadge({ originalCode, originalTerm }: { originalCode: string; or
   )
 }
 
-// Renders a display string plain (same colour as everything else) when it
-// carries the transfer-degrade marker, with a "Degrade" tag alongside it —
-// lets users tell a converted code apart from one that was always this way,
-// and recover the original code via the tag's hover tooltip.
-export function DegradedTermText({ text }: { text?: string }) {
-  if (!text) return <>{text}</>
-  const match = text.match(DEGRADED_TEXT_PATTERN)
-  if (!match) return <>{text}</>
-  const [, originalTerm, originalCode] = match
+// Renders a display string plain (same colour as everything else), with a
+// "Degrade" tag alongside it when this app converted its code — lets users tell
+// a converted code apart from one that was always this way, and recover the
+// original code via the tag's hover tooltip. `id` is the resource the term
+// came from.
+export function DegradedTermText({ id, text }: { id?: string; text?: string }) {
+  const origin = useDegradeOrigin(id, text)
+  if (!origin) return <>{text}</>
   return (
     <>
-      {originalTerm}
-      <DegradeBadge originalCode={originalCode} originalTerm={originalTerm} />
+      {origin.term}
+      <DegradeBadge originalCode={origin.originalCode} originalTerm={origin.term} />
     </>
   )
 }

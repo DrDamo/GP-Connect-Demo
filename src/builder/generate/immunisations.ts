@@ -1,6 +1,7 @@
 import type { DraftRecord } from '../types'
 import type { TempIdMap } from '../idMap'
 import { excludeConfidential, nopatMeta } from './security'
+import { snomedConcept } from './concept'
 
 const VACCINATION_PROCEDURE_EXT = 'https://fhir.hl7.org.uk/STU3/StructureDefinition/Extension-CareConnect-VaccinationProcedure-1'
 const PARENT_PRESENT_EXT = 'https://fhir.hl7.org.uk/STU3/StructureDefinition/Extension-CareConnect-ParentPresent-1'
@@ -32,16 +33,7 @@ export function generateImmunisations(
     if (imm.vaccinationProcedureCode || imm.vaccinationProcedureDisplay) {
       extensions.push({
         url: VACCINATION_PROCEDURE_EXT,
-        valueCodeableConcept: {
-          coding: [
-            {
-              system: 'http://snomed.info/sct',
-              ...(imm.vaccinationProcedureCode ? { code: imm.vaccinationProcedureCode } : {}),
-              ...(imm.vaccinationProcedureDisplay ? { display: imm.vaccinationProcedureDisplay } : {}),
-            },
-          ],
-          ...(imm.vaccinationProcedureDisplay ? { text: imm.vaccinationProcedureDisplay } : {}),
-        },
+        valueCodeableConcept: snomedConcept(imm.vaccinationProcedureCode, imm.vaccinationProcedureDisplay),
       })
     }
     if (imm.parentPresent) {
@@ -57,27 +49,16 @@ export function generateImmunisations(
       ...nopatMeta(imm.notForPfs),
       status: imm.status ?? 'completed',
       notGiven: imm.notGiven ?? false,
-      vaccineCode: {
-        coding: [
-          {
-            system: 'http://snomed.info/sct',
-            ...(imm.snomedCode ? { code: imm.snomedCode } : {}),
-            ...(imm.vaccineName ? { display: imm.vaccineName } : {}),
-          },
-        ],
-        ...(imm.vaccineName ? { text: imm.vaccineName } : {}),
-      },
+      // vaccineCode is mandatory: an unrecorded vaccine is the NullFlavor "unknown".
+      vaccineCode: snomedConcept(imm.snomedCode, imm.vaccineName)
+        ?? { coding: [{ system: 'http://hl7.org/fhir/v3/NullFlavor', code: 'UNK', display: 'unknown' }] },
       patient: { reference: patientRef },
       ...(imm.dateGiven ? { date: imm.dateGiven } : {}),
       primarySource: true,
       ...(imm.batchNumber ? { lotNumber: imm.batchNumber } : {}),
       ...(imm.expirationDate ? { expirationDate: imm.expirationDate } : {}),
-      ...(imm.site
-        ? { site: { coding: [{ display: imm.site }], text: imm.site } }
-        : {}),
-      ...(imm.route
-        ? { route: { coding: [{ display: imm.route }], text: imm.route } }
-        : {}),
+      ...(imm.site ? { site: { text: imm.site } } : {}),
+      ...(imm.route ? { route: { text: imm.route } } : {}),
       ...(practitioners.length > 0 ? { practitioner: practitioners } : {}),
       ...(imm.locationTempId
         ? { location: { reference: map.ref(imm.locationTempId, 'Location') } }

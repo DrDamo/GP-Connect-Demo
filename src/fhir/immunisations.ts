@@ -1,5 +1,5 @@
 import type { GpConnectImmunisation, GpConnectTargetDisease } from './types'
-import { getEntries, resolveReference, formatDate, resolvePractitionerRef, getExtensionValue, extractSnomedCode, extractOriginalTermText, extractId, fhirDateKey, hasNopatSecurity } from './utils'
+import { getEntries, resolveReference, formatDate, resolvePractitionerRef, getExtensionValue, extractSnomedCode, extractOriginalTermText, extractId, fhirDateKey, hasNopatSecurity, preferredCoding } from './utils'
 
 const IMMUNISATIONS_LIST_CODE = '1102181000000102'
 
@@ -20,10 +20,11 @@ export function extractImmunisations(bundle: fhir3.Bundle): GpConnectImmunisatio
     const vpExt = getExtensionValue(resource.extension, 'Extension-CareConnect-VaccinationProcedure-1')
     const vpCC = vpExt?.valueCodeableConcept as fhir3.CodeableConcept | undefined
     const vaccinationProcedureCode = extractSnomedCode(vpCC?.coding)
-    const vpSnomedCoding = vpCC?.coding?.find(c => c.system === 'http://snomed.info/sct') ?? vpCC?.coding?.[0]
-    // display = clinical SNOMED term (for detail); text = short label including dose number
-    const vaccinationProcedureDisplay = vpSnomedCoding?.display
-    const vaccinationProcedureText = vpCC?.text
+    const vpSnomedCoding = preferredCoding(vpCC?.coding)
+    // Display = the original term text; the SNOMED coding's own display is kept
+    // alongside as the coded term.
+    const vaccinationProcedureDisplay = extractOriginalTermText(vpCC)
+    const vaccinationProcedureCodedTerm = vpSnomedCoding?.display
 
     // Date recorded extension (distinct from date given)
     const dateRecordedExt = getExtensionValue(resource.extension, 'Extension-CareConnect-DateRecorded-1')
@@ -81,9 +82,9 @@ export function extractImmunisations(bundle: fhir3.Bundle): GpConnectImmunisatio
     // When the vaccine wasn't given, the clinically meaningful reason lives in
     // explanation.reasonNotGiven (e.g. "Did not attend") rather than explanation.reason.
     const chosenExplanation = explanationReasonNotGiven ?? explanationReason
-    const explanationCode = chosenExplanation?.coding?.[0]?.code
-    const explanationDisplay = chosenExplanation?.coding?.[0]?.display
-    const explanationText = chosenExplanation?.text
+    const explanationCode = preferredCoding(chosenExplanation?.coding)?.code
+    const explanationDisplay = preferredCoding(chosenExplanation?.coding)?.display
+    const explanationText = extractOriginalTermText(chosenExplanation)
     const explanationIsReasonNotGiven = !!explanationReasonNotGiven
 
     const id = resource.id ?? crypto.randomUUID()
@@ -92,12 +93,11 @@ export function extractImmunisations(bundle: fhir3.Bundle): GpConnectImmunisatio
       id,
       vaccine: (vaccineCodeIsNullFlavor ? resource.vaccineCode?.text : extractOriginalTermText(resource.vaccineCode))
         ?? vaccinationProcedureDisplay
-        ?? vaccinationProcedureText
         ?? 'Unknown',
       snomedCode,
       vaccinationProcedureCode,
       vaccinationProcedureDisplay,
-      vaccinationProcedureText,
+      vaccinationProcedureCodedTerm,
       // The raw vaccineCode's own label — left blank (not falling back to the
       // procedure name) when vaccineCode is a NullFlavor placeholder, so the
       // "Vaccine" column faithfully reflects only what vaccineCode itself says.
@@ -109,9 +109,9 @@ export function extractImmunisations(bundle: fhir3.Bundle): GpConnectImmunisatio
       dateRecorded,
       status: resource.status ?? 'unknown',
       notGiven: cast.notGiven as boolean | undefined,
-      site: site?.text,
-      siteDisplay: site?.coding?.[0]?.display,
-      siteCode: site?.coding?.[0]?.code,
+      site: extractOriginalTermText(site),
+      siteDisplay: preferredCoding(site?.coding)?.display,
+      siteCode: preferredCoding(site?.coding)?.code,
       route: extractOriginalTermText(routeCC),
       batchNumber: resource.lotNumber,
       expirationDate: formatDate(cast.expirationDate as string | undefined),
