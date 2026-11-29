@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { DraftRecord, DraftAllergy } from '../types'
+import type { DraftRecord, DraftAllergy, ResolvedAllergyVersion } from '../types'
 import type { DraftAction } from '../hooks/useDraftRecord'
 import { newTempId } from '../hooks/useDraftRecord'
 import { Field } from './shared/FormField'
@@ -40,6 +40,11 @@ const STATUS_OPTS = [
   { value: 'active', label: 'Active' },
   { value: 'inactive', label: 'Inactive' },
   { value: 'resolved', label: 'Resolved' },
+]
+
+const RESOLVED_VERSION_OPTS = [
+  { value: '1.5.0', label: '1.5.0 — keep the original coding' },
+  { value: '1.6.2', label: '1.6.2 — transfer-degraded drug allergy' },
 ]
 
 const REACTION_SEVERITY_OPTS = [
@@ -344,6 +349,16 @@ export function AllergyForm({ draft, dispatch }: Props) {
         >
           + Add allergy
         </button>
+      </div>
+
+      <div className="mb-3 max-w-md">
+        <SelectField
+          label="Ended allergies format"
+          value={draft.resolvedAllergyVersion ?? '1.5.0'}
+          onChange={v => dispatch({ type: 'SET_RESOLVED_ALLERGY_VERSION', payload: v as ResolvedAllergyVersion })}
+          options={RESOLVED_VERSION_OPTS}
+        />
+        <p className="mt-1 text-xs text-nhs-grey-3 dark:text-muted">Applies to every allergy with a status of Resolved in this record.</p>
       </div>
 
       {draft.allergies.length === 0 && (

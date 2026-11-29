@@ -67,6 +67,10 @@ export const config = {
   trustProxy: positiveInt('TRUST_PROXY', 0),
   rateLimitWindowMs: positiveInt('RATE_LIMIT_WINDOW_MS', 60_000),
   rateLimitMax: positiveInt('RATE_LIMIT_MAX', 120),
+  /** The SNOMED codelist tool's reference API (description IDs and terms),
+   *  e.g. http://codelist:3000. Both unset turns description IDs off. */
+  referenceApiUrl: (process.env.REFERENCE_API_URL ?? '').replace(/\/$/, ''),
+  referenceApiToken: process.env.REFERENCE_API_TOKEN ?? '',
   /** Internal URL of the GP Connect profile validator (validator/), e.g.
    *  http://gpc-validator:8080. Unset turns profile validation off. */
   validatorUrl: (process.env.VALIDATOR_URL ?? '').replace(/\/$/, ''),

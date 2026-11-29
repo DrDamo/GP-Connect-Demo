@@ -4,6 +4,7 @@ import { parseCodeList, parseLimit, isSctid, MAX_QUERY_LENGTH, SNOMED_SYSTEM } f
 import { expandValueSet } from '../fhir/expand.js'
 import { lookupCode, validateCodesBatch, lookupStatusBatch, checkCodesBatch, looksLikeDescriptionId, resolveDescriptionIdToConcept } from '../fhir/lookup.js'
 import { snomedValueSetUrl, toSnomedResult, toSnomedDetail } from '../fhir/mappers.js'
+import { conceptTerms, conceptOfDescription } from '../fhir/reference.js'
 
 export const snomedRouter = Router()
 
@@ -30,6 +31,17 @@ snomedRouter.get('/search', async (req, res) => {
   } catch (err) {
     sendUpstreamError(res, 'snomed/search', err)
   }
+})
+
+// GET /api/snomed/descriptions/22298006 — the concept's description IDs and
+// terms: { available, preferred, terms }. `available` is false when the
+// reference API is unset, unreachable or has no data for the concept.
+snomedRouter.get('/descriptions/:conceptId', async (req, res) => {
+  if (!isSctid(req.params.conceptId)) {
+    res.status(400).json({ error: 'Not a SNOMED CT identifier' })
+    return
+  }
+  res.json(await conceptTerms(req.params.conceptId))
 })
 
 // GET /api/snomed/lookup?code=73211009&system=http://snomed.info/sct
@@ -67,7 +79,9 @@ snomedRouter.get('/lookup', async (req, res) => {
     // concept and look that up instead (see resolveDescriptionIdToConcept).
     if (system === SNOMED_SYSTEM && looksLikeDescriptionId(code)) {
       try {
-        const conceptCode = await resolveDescriptionIdToConcept(code)
+        // The reference data knows inactive descriptions too, which the
+        // terminology server's search cannot find
+        const conceptCode = await conceptOfDescription(code) ?? await resolveDescriptionIdToConcept(code)
         if (conceptCode) {
           const raw = await lookupCode(system, conceptCode)
           res.json({ raw, detail: toSnomedDetail(raw), resolvedFromDescriptionId: code })

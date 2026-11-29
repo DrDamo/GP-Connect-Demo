@@ -17,7 +17,6 @@ const GP_CONNECT_KNOWN_LIST_CODES = new Set([
   '792931000000107',  // Outbound referral
   '717711000000103',  // Problems
   '826501000000100',  // Miscellaneous record (uncategorised data)
-  '823701000000100',  // Documents
   // Consultation-structure Lists (GP Connect structured consultation record)
   '325851000000107',  // Consultation (consultation wrapper List per Encounter)
   '25851000000105',   // Consultation topic (topic List within consultation)

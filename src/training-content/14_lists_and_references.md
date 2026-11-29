@@ -44,32 +44,32 @@ One primary List per clinical area requested:
 
 | Title | Code |
 |-------|------|
-| Consultations - allergies | `consultations-allergies-contained-in-consultations` |
-| Consultations - ended allergies | `consultations-allergies-that-have-been-ended-contained-in-consultations` |
-| Consultations - diary entries | `consultations-diary-entries-contained-in-consultations` |
-| Consultations - documents | `consultations-documents-contained-in-consultations` |
-| Consultations - immunisations | `consultations-immunisations-contained-in-consultations` |
-| Consultations - investigations | `consultations-investigations-contained-in-consultations` |
-| Consultations - medications | `consultations-medications-contained-in-consultations` |
-| Consultations - outbound referrals | `consultations-outbound-referrals-in-consultations` |
-| Consultations - problems | `consultations-problems-contained-in-consultations` |
-| Consultations - uncategorised data | `consultations-uncategorised-data-contained-in-consultations` |
+| Consultations - allergies contained in consultations | `consultations-allergies-contained-in-consultations` |
+| Consultations - allergies that have been ended contained in consultations | `consultations-allergies-that-have-been-ended-contained-in-consultations` |
+| Consultations - diary entries contained in consultations | `consultations-diary-entries-contained-in-consultations` |
+| Consultations - documents contained in consultations | `consultations-documents-contained-in-consultations` |
+| Consultations - immunisations contained in consultations | `consultations-immunisations-contained-in-consultations` |
+| Consultations - investigations contained in consultations | `consultations-investigations-contained-in-consultations` |
+| Consultations - medications contained in consultations | `consultations-medications-contained-in-consultations` |
+| Consultations - outbound referrals in consultations | `consultations-outbound-referrals-in-consultations` |
+| Consultations - problems contained in consultations | `consultations-problems-contained-in-consultations` |
+| Consultations - uncategorised data contained in consultations | `consultations-uncategorised-data-contained-in-consultations` |
 
 ### Problems Secondary Lists
 
 | Title | Code |
 |-------|------|
-| Problems - allergies | `problems-allergies-related-to-problems` |
-| Problems - ended allergies | `problems-allergies-that-have-been-ended-related-to-problems` |
-| Problems - consultations | `problems-consultations-related-to-problems` |
-| Problems - diary entries | `problems-diary-entries-related-to-problems` |
-| Problems - documents | `problems-documents-related-to-problems` |
-| Problems - immunisations | `problems-immunisations-related-to-problems` |
-| Problems - investigations | `problems-investigations-related-to-problems` |
-| Problems - medications | `problems-medications-related-to-problems` |
-| Problems - outbound referrals | `problems-outbound-referrals-related-to-problems` |
-| Problems - linked problems (not primary) | `problems-linked-problems-not-relating-to-the-primary-query` |
-| Problems - uncategorised data | `problems-uncategorised-data-related-to-problems` |
+| Problems - medications related to problems | `problems-medications-related-to-problems` |
+| Problems - allergies related to problems | `problems-allergies-related-to-problems` |
+| Problems - allergies that have been ended related to problems | `problems-allergies-that-have-been-ended-related-to-problems` |
+| Problems - immunisations related to problems | `problems-immunisations-related-to-problems` |
+| Problems - investigations related to problems | `problems-investigations-related-to-problems` |
+| Problems - outbound referrals related to problems | `problems-outbound-referrals-related-to-problems` |
+| Problems - diary entries related to problems | `problems-diary-entries-related-to-problems` |
+| Problems - uncategorised data related to problems | `problems-uncategorised-data-related-to-problems` |
+| Problems - documents related to problems | `problems-documents-related-to-problems` |
+| Problems - consultations related to problems | `problems-consultations-related-to-problems` |
+| Problems - linked problems not relating to the primary query | `problems-linked-problems-not-relating-to-the-primary-query` |
 
 ---
 
@@ -168,6 +168,8 @@ https://fhir.nhs.uk/STU3/CodeSystem/GPConnect-SecondaryListCode-1
 The resolved allergies List uses **contained resources** for AllergyIntolerance (not standalone references). This is a safety measure to prevent resolved allergies being confused with active ones.
 
 The active allergies List MUST still be returned alongside whenever resolved allergies are returned in consultations/problems context.
+
+Nothing outside a List may reference a resolved allergy. Create a Record therefore leaves it out of problem links, consultation headings and the ordinary allergy secondary lists, and the two "allergies that have been ended" secondary lists each carry their own contained copy, referenced as `#id`. (The guidance does not spell out how those two lists hold their entries.)
 
 ---
 

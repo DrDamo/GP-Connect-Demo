@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom'
 import { FormField } from './FormField'
 import { useAnchoredDropdown, widenDropdown } from '../../../hooks/useAnchoredDropdown'
 import { InfoHint } from '../../../onboarding/InfoHint'
+import { useTermChoice } from '../../terms/useTermChoice'
+import { TermSelect } from '../../terms/TermSelect'
+import { OtherTerms } from '../../terms/OtherTerms'
 import { terminologyHeaders } from '../../../lib/terminologyAuth'
 import {
   DEFAULT_TERMINOLOGY_URL as DEFAULT_SERVER_URL,
@@ -21,6 +24,7 @@ interface SnomedResult {
   display_term: string
   fully_specified_name: string
   semantic_tag: string
+  synonyms: string[]
 }
 
 // Mirrors server/src/fhir/mappers.ts SnomedDetail — generic CodeSystem/$lookup
@@ -277,6 +281,8 @@ export function SnomedPicker({ value, onChange, code, label = 'SNOMED CT', seman
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [activeIdx, setActiveIdx] = useState(0)
+  /** The result whose other terms are listed */
+  const [expanded, setExpanded] = useState<string | null>(null)
 
   // Dev-only: raw request/response for inspecting SNOMED calls without Postman/DevTools
   const [debugInfo, setDebugInfo] = useState<{ url: string; status: number; raw: unknown } | null>(null)
@@ -337,7 +343,9 @@ export function SnomedPicker({ value, onChange, code, label = 'SNOMED CT', seman
         display_term: c.display_term as string,
         fully_specified_name: c.fully_specified_name as string,
         semantic_tag: c.semantic_tag as string,
+        synonyms: (c.synonyms as string[] | undefined) ?? [],
       })))
+      setExpanded(null)
       setIsOpen(true)
       setActiveIdx(0)
     } catch (e) {
@@ -385,9 +393,19 @@ export function SnomedPicker({ value, onChange, code, label = 'SNOMED CT', seman
     triggerSearch(v)
   }
 
-  const handleSelect = (r: SnomedResult) => {
-    onChange({ value: r.display_term, code: r.code, semanticTag: r.semantic_tag })
+  // The tag of the last pick, so a change of term doesn't drop it
+  const pickedTag = useRef<{ code: string; tag: string } | undefined>(undefined)
+  const changeTerm = (termCode: string, term: string) => onChange({
+    value: term, code: termCode,
+    semanticTag: pickedTag.current?.code === termCode ? pickedTag.current.tag : undefined,
+  })
+  const chooseDefaultTerm = useTermChoice(config, { code }, changeTerm)
+
+  const handleSelect = (r: SnomedResult, synonym?: string) => {
+    pickedTag.current = { code: r.code, tag: r.semantic_tag }
+    onChange({ value: synonym ?? r.display_term, code: r.code, semanticTag: r.semantic_tag })
     setIsOpen(false)
+    void chooseDefaultTerm(r.code, r.display_term, value, synonym)
   }
 
   const handleClearCode = () => {
@@ -513,6 +531,8 @@ export function SnomedPicker({ value, onChange, code, label = 'SNOMED CT', seman
               <InfoHint topic="builder.snomed-picker" />
             </div>
 
+            {code && <TermSelect config={config} code={code} value={value} onChange={term => changeTerm(code, term)} />}
+
             {/* Error message */}
             {error && <p className="mt-1 text-xs text-nhs-red">{error}</p>}
 
@@ -588,13 +608,13 @@ export function SnomedPicker({ value, onChange, code, label = 'SNOMED CT', seman
                 className="z-50 max-h-80 overflow-y-auto bg-white dark:bg-canvas border border-nhs-grey-4 dark:border-line-strong rounded-lg shadow-lg"
               >
                 {results.map((r, idx) => (
+                  <div key={r.code} className="border-b border-nhs-grey-5 dark:border-line last:border-0">
                   <button
-                    key={r.code}
                     type="button"
                     onMouseDown={e => { e.preventDefault(); handleSelect(r) }}
                     onMouseEnter={() => setActiveIdx(idx)}
                     className={
-                      'w-full text-left px-3 py-2 text-sm flex items-start gap-2 border-b border-nhs-grey-5 dark:border-line last:border-0 transition-colors ' +
+                      'w-full text-left px-3 py-2 text-sm flex items-start gap-2 transition-colors ' +
                       (idx === activeIdx ? 'bg-nhs-grey-5 dark:bg-surface' : 'hover:bg-nhs-grey-5 dark:hover:bg-raised')
                     }
                   >
@@ -609,6 +629,13 @@ export function SnomedPicker({ value, onChange, code, label = 'SNOMED CT', seman
                       {r.semantic_tag}
                     </span>
                   </button>
+                  <OtherTerms
+                    terms={r.synonyms}
+                    open={expanded === r.code}
+                    onToggle={() => setExpanded(expanded === r.code ? null : r.code)}
+                    onPick={term => handleSelect(r, term)}
+                  />
+                  </div>
                 ))}
               </div>,
               document.body,

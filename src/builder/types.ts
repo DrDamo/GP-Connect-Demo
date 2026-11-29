@@ -420,4 +420,18 @@ export interface DraftRecord {
   diaryEntries: DraftDiaryEntry[]
   codedData: DraftCodedDataItem[]
   documents: DraftDocument[]
+  /** How ended allergies are coded: '1.5.0' (the default) keeps their original
+   *  coding; '1.6.2' sends them transfer-degraded. */
+  resolvedAllergyVersion?: ResolvedAllergyVersion
+  /** Descriptions behind picked SNOMED CT terms, keyed by termKey(code, term).
+   *  An entry whose code or term no longer appears is simply unused. */
+  snomedTerms?: Record<string, SnomedTermRef>
+}
+
+export type ResolvedAllergyVersion = '1.5.0' | '1.6.2'
+
+export interface SnomedTermRef {
+  /** Absent where there is no description data for the picked term */
+  descriptionId?: string
+  preferredTerm: string
 }

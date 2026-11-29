@@ -91,6 +91,8 @@ All resolved allergies MUST be returned as **Transfer-degraded drug allergy**:
 
 Text format: `Resolved '<original term text>' original code <original code>.`
 
+**In Create a Record**, the Allergies section has an **Ended allergies format** choice: 1.5.0 (the default) keeps the original coding; 1.6.2 applies the rules above to every resolved allergy. Where an allergy was typed as free text, there is no original code, so the text is `Resolved '<original term text>'.`
+
 ### No Known Allergies (NKA)
 Where NKA is explicitly recorded in the source system:
 

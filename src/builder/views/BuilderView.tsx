@@ -1,6 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { downloadJson } from '../../lib/download'
 import { useDraftRecord } from '../hooks/useDraftRecord'
+import { SnomedTermsContext } from '../terms/SnomedTermsContext'
+import { termKey } from '../generate/descriptions'
+import type { SnomedTermRef } from '../types'
 import { createSampleDraft } from '../sampleData'
 import { buildBundle } from '../generate/index'
 import { validateBundle } from '../../fhir/validator'
@@ -55,6 +58,9 @@ export function BuilderView({
 }: BuilderViewProps) {
   const { user, profile } = useAuth()
   const { draft, dispatch } = useDraftRecord()
+  const registerTerm = useCallback((code: string, term: string, ref: SnomedTermRef) => {
+    dispatch({ type: 'SET_SNOMED_TERM', payload: { key: termKey(code, term), ref } })
+  }, [dispatch])
   const [activeDomain, setActiveDomain] = useState<BuilderDomain>('admin')
   const [showPreview, setShowPreview] = useState(false)
   const [previewJson, setPreviewJson] = useState('')
@@ -511,7 +517,7 @@ export function BuilderView({
         </div>
 
         <div className={`flex-1 overflow-auto p-4 bg-nhs-grey-5 dark:bg-canvas ${showPreview ? 'hidden sm:block' : ''}`}>
-          {renderForm()}
+          <SnomedTermsContext.Provider value={registerTerm}>{renderForm()}</SnomedTermsContext.Provider>
         </div>
 
         {showPreview && (

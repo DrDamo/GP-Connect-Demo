@@ -10,11 +10,13 @@ export interface SnomedResult {
   display_term: string
   fully_specified_name: string
   semantic_tag: string
+  synonyms: string[]
 }
 
 export interface DmdResult {
   code: string
   display: string
+  synonyms: string[]
   type: 'VMP' | 'AMP'
   system: 'https://dmd.nhs.uk'
 }
@@ -77,6 +79,13 @@ export function dmdMembershipValueSetUrl(): string {
 // ---------------------------------------------------------------------------
 
 const FSN_USE_CODE = '900000000000003001'
+const SYNONYM_USE_CODE = '900000000000013009'
+
+/** The concept's synonyms, without repeats or the term already shown. */
+function otherTerms(item: FhirContains, shown: string): string[] {
+  const synonyms = (item.designation ?? []).filter(d => d.use?.code === SYNONYM_USE_CODE).map(d => d.value)
+  return [...new Set(synonyms)].filter(term => term !== shown).sort((a, b) => a.localeCompare(b))
+}
 
 function findFsn(item: FhirContains): string | undefined {
   return item.designation?.find(d => d.use?.code === FSN_USE_CODE)?.value
@@ -114,6 +123,7 @@ export function toSnomedResult(item: FhirContains): SnomedResult {
     display_term: preferredTerm,
     fully_specified_name: fsn,
     semantic_tag: semanticTag,
+    synonyms: otherTerms(item, preferredTerm),
   }
 }
 
@@ -121,6 +131,7 @@ export function toDmdResult(item: FhirContains, type: 'VMP' | 'AMP'): DmdResult 
   return {
     code: item.code,
     display: item.display,
+    synonyms: otherTerms(item, item.display),
     type,
     system: 'https://dmd.nhs.uk',
   }
