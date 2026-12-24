@@ -3,7 +3,7 @@
 A browser tool for viewing, validating and building GP Connect Access Record: Structured bundles (FHIR STU3).
 
 - **Viewer**: load a bundle as JSON or XML from a file, by pasting it, or from the bundled examples. It is shown as a clinical record (medications, allergies, problems, consultations, investigations, immunisations, referrals, documents and more), with an Inspector that links each item back to its source FHIR.
-- **Record Viewer**: a second, plain view of the loaded record built on the Common User Interface controls (`src/record-viewer/`, library vendored in `vendor/`). It has no FHIR links; use the Inspector for those.
+- **Record Viewer**: a second, plain view of the loaded record built on the Common User Interface controls (`src/record-viewer/`, library vendored in `vendor/`). It shows the same Not for PFS, transfer-degrade and terminology status markers. It has no FHIR links; use the Inspector for those.
 - **Validation**: checks GP Connect structural rules and verifies SNOMED CT and dm+d codes against the NHS England Terminology Server. Bundles with unrecognised codes can be transfer-degraded.
 - **Record builder**: build a synthetic patient record through forms and export it as a GP Connect bundle. Use test data only: 999-range NHS numbers or NHS England test patients.
 - **Tools**: a SNOMED CT code checker for pasted or imported code lists.

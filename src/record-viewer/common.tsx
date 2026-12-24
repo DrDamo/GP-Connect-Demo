@@ -4,6 +4,8 @@ import {
   type DataTableColumn,
 } from '@clinical-cui/react'
 import type { Trend } from './adapters'
+import { MarkDetail, Markers } from './markers'
+import type { Mark } from './marks'
 
 export function Facts({ items }: { items: Array<[string, ReactNode]> }) {
   const present = items.filter(([, v]) => v !== undefined && v !== null && v !== '')
@@ -20,7 +22,7 @@ export function Notes({ title, notes }: { title: string; notes: Array<ReactNode>
 }
 
 /** A library table; selecting a row opens its detail in a drawer. */
-export function Records<T extends { id: string }>({ caption, noun, columns, rows, title, detail, empty }: {
+export function Records<T extends { id: string }>({ caption, noun, columns, rows, title, detail, empty, mark }: {
   caption: string
   noun: string
   columns: DataTableColumn<NoInfer<T>>[]
@@ -28,6 +30,8 @@ export function Records<T extends { id: string }>({ caption, noun, columns, rows
   title?: (row: NoInfer<T>) => string
   detail?: (row: NoInfer<T>) => ReactNode
   empty?: string
+  /** Markers shown beside the row's key column and at the top of its side panel. */
+  mark?: (row: NoInfer<T>) => Mark
 }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const open = rows.find(r => r.id === openId)
@@ -38,7 +42,9 @@ export function Records<T extends { id: string }>({ caption, noun, columns, rows
         caption={caption}
         captionHidden
         rowNoun={noun}
-        columns={columns}
+        columns={mark
+          ? columns.map(c => (c.isRowKey && c.render ? { ...c, render: (r: T) => <>{c.render!(r)}<Markers mark={mark(r)} /></> } : c))
+          : columns}
         rows={rows}
         getRowKey={r => r.id}
         getRowLabel={title}
@@ -49,7 +55,7 @@ export function Records<T extends { id: string }>({ caption, noun, columns, rows
       />
       {detail && (
         <Drawer open={!!open} onClose={() => setOpenId(null)} title={open ? (title?.(open) ?? caption) : caption} size="lg">
-          {open && <Stack gap={4}>{detail(open)}</Stack>}
+          {open && <Stack gap={4}>{mark && <MarkDetail mark={mark(open)} />}{detail(open)}</Stack>}
         </Drawer>
       )}
     </>
@@ -67,7 +73,7 @@ export function Trends({ trends }: { trends: Trend[] }) {
   return (
     <Stack gap={4}>
       {trends.map(t => (
-        <LineChart key={t.id} title={t.name} unit={t.unit} showTableToggle series={[{ id: t.id, label: t.name, points: t.points }]} />
+        <LineChart key={t.id} title={t.name} unit={t.unit} description={t.flags.length ? `Includes entries marked: ${t.flags.join(', ')}` : undefined} showTableToggle series={[{ id: t.id, label: t.name, points: t.points }]} />
       ))}
     </Stack>
   )

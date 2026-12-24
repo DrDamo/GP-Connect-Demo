@@ -14,6 +14,7 @@ import { Allergies, Consultations, Medications, Problems } from './clinicalSecti
 import { CodedData, Immunisations, Investigations } from './resultSections'
 import { DiaryEntries, Documents, Lists, Referrals, SupportingResources } from './adminSections'
 import { showDate } from './columns'
+import { MarkContext, markSource } from './marks'
 
 const SECTIONS: Record<DomainId, ComponentType<{ record: GpConnectBundle }>> = {
   problems: Problems,
@@ -117,6 +118,7 @@ export default function RecordViewer({ record }: { record: GpConnectBundle }) {
 
   return (
     <ClinicalLocaleProvider region="GB">
+      <MarkContext.Provider value={markSource(record)}>
       <div className="cui-root rv">
         <div className="rv-banner"><Banner record={record} /></div>
         <div className="rv-body">
@@ -146,6 +148,7 @@ export default function RecordViewer({ record }: { record: GpConnectBundle }) {
           </div>
         </div>
       </div>
+      </MarkContext.Provider>
     </ClinicalLocaleProvider>
   )
 }

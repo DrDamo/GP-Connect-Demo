@@ -2,6 +2,8 @@ import { Panel } from '@clinical-cui/react'
 import type { GpConnectBundle } from '../fhir/types'
 import { formatCodedDataValue } from '../fhir/utils'
 import { capitalise, trends, type TrendReading } from './adapters'
+import { Markers } from './markers'
+import { markSource, tagsFor } from './marks'
 import { column, dateColumn, showDate } from './columns'
 import { Facts, Notes, Records, TabbedRecords, Trends } from './common'
 
@@ -14,6 +16,7 @@ export function Immunisations({ record }: { record: GpConnectBundle }) {
       noun="immunisations"
       rows={record.immunisations}
       title={i => i.vaccine}
+      mark={i => ({ ids: [i.id], codes: [i.vaccinationProcedureCode, i.vaccineCodeSnomed], notForPfs: i.notForPfs, text: i.vaccine })}
       columns={[
         column('vaccine', 'Vaccine', i => i.vaccine, { isRowKey: true }),
         column('status', 'Status', status),
@@ -40,10 +43,13 @@ export function Immunisations({ record }: { record: GpConnectBundle }) {
 }
 
 export function CodedData({ record }: { record: GpConnectBundle }) {
+  const source = markSource(record)
+  const flags = (c: GpConnectBundle['codedData'][number]) =>
+    tagsFor({ ids: [c.id], notForPfs: c.notForPfs, received: c.isTransferDegraded }, source).map(t => t.label)
   const readings: TrendReading[] = record.codedData.flatMap(c =>
     c.components?.length
-      ? c.components.map(p => ({ name: `${c.description}: ${p.name}`, value: p.value, unit: p.unit, date: c.date }))
-      : [{ name: c.description, value: c.value, unit: c.unit, date: c.date }])
+      ? c.components.map(p => ({ name: `${c.description}: ${p.name}`, value: p.value, unit: p.unit, date: c.date, flags: flags(c) }))
+      : [{ name: c.description, value: c.value, unit: c.unit, date: c.date, flags: flags(c) }])
   const series = trends(readings)
   return (
     <TabbedRecords label="Coded data views" tabs={[
@@ -55,6 +61,7 @@ export function CodedData({ record }: { record: GpConnectBundle }) {
             noun="entries"
             rows={record.codedData}
             title={c => c.description}
+            mark={c => ({ ids: [c.id], codes: [c.snomedCode], notForPfs: c.notForPfs, received: c.isTransferDegraded, text: c.description })}
             columns={[
               dateColumn('date', 'Date', c => c.date),
               column('description', 'Description', c => c.description, { isRowKey: true }),
@@ -82,7 +89,10 @@ export function CodedData({ record }: { record: GpConnectBundle }) {
 
 export function Investigations({ record }: { record: GpConnectBundle }) {
   const series = trends(record.investigations.flatMap(inv =>
-    inv.results.map(r => ({ name: r.name, value: r.value, unit: r.unit, date: inv.date }))))
+    inv.results.map(r => ({
+      name: r.name, value: r.value, unit: r.unit, date: inv.date,
+      flags: tagsFor({ ids: [r.id], notForPfs: inv.notForPfs, received: r.isTransferDegraded }, markSource(record)).map(t => t.label),
+    }))))
   return (
     <TabbedRecords label="Investigation views" tabs={[
       {
@@ -93,6 +103,13 @@ export function Investigations({ record }: { record: GpConnectBundle }) {
             noun="reports"
             rows={record.investigations}
             title={i => i.name}
+            mark={i => ({
+              ids: [i.id, i.procedureRequest?.id, ...i.results.map(r => r.id), ...i.testGroups.map(g => g.id)],
+              codes: [i.snomedCode],
+              notForPfs: i.notForPfs,
+              received: i.results.some(r => r.isTransferDegraded) || i.testGroups.some(g => g.isTransferDegraded),
+              text: i.name,
+            })}
             columns={[
               dateColumn('date', 'Date', i => i.date),
               column('name', 'Investigation', i => i.name, { isRowKey: true }),
@@ -116,10 +133,11 @@ export function Investigations({ record }: { record: GpConnectBundle }) {
                   ]} />
                   <Notes title="Report comments" notes={(inv.resultComments ?? []).map(c => c.text)} />
                   {groups.map(g => (
-                    <Panel key={g.id} title={g.name} headingLevel={3} subtitle={g.comment}>
+                    <Panel key={g.id} title={<>{g.name}<Markers mark={{ ids: [g.id], received: 'isTransferDegraded' in g && !!g.isTransferDegraded }} /></>} headingLevel={3} subtitle={g.comment}>
                       {g.results.length > 0 && (
                         <Records<GpConnectBundle['investigations'][number]['results'][number]>
                           caption={g.name}
+                          mark={r => ({ ids: [r.id], codes: [r.snomedCode], received: r.isTransferDegraded, text: r.name })}
                           noun="results"
                           rows={g.results}
                           columns={[

@@ -4,6 +4,7 @@ import { capitalise } from './adapters'
 import { column, dateColumn, showDate } from './columns'
 import { Facts, Notes, Records, TabbedRecords } from './common'
 import { describe } from './describe'
+import { Markers } from './markers'
 
 export function Documents({ record }: { record: GpConnectBundle }) {
   const size = (bytes?: number) => (bytes === undefined ? undefined : bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`)
@@ -13,6 +14,7 @@ export function Documents({ record }: { record: GpConnectBundle }) {
       noun="documents"
       rows={record.documents}
       title={d => d.description ?? d.type}
+      mark={d => ({ ids: [d.id], notForPfs: d.notForPfs })}
       columns={[
         dateColumn('date', 'Date', d => d.date),
         column('type', 'Type', d => d.type, { isRowKey: true }),
@@ -39,6 +41,7 @@ export function DiaryEntries({ record }: { record: GpConnectBundle }) {
       noun="diary entries"
       rows={record.diaryEntries}
       title={d => d.description}
+      mark={d => ({ ids: [d.id], codes: [d.snomedCode], notForPfs: d.notForPfs, text: d.description })}
       columns={[
         dateColumn('date', 'Recorded', d => d.date),
         column('description', 'Description', d => d.description, { isRowKey: true }),
@@ -67,6 +70,7 @@ export function Referrals({ record }: { record: GpConnectBundle }) {
       noun="referrals"
       rows={record.referrals}
       title={r => r.recipient ?? r.description ?? r.reason ?? 'Referral'}
+      mark={r => ({ ids: [r.id], notForPfs: r.notForPfs })}
       columns={[
         dateColumn('date', 'Date', r => r.date),
         column('recipient', 'Referred to', r => r.recipient, { isRowKey: true }),
@@ -119,7 +123,7 @@ export function SupportingResources({ record }: { record: GpConnectBundle }) {
         column('address', 'Address', l => l.address),
       ]),
       tab<GpConnectBundle['fhirMedications'][number]>('medications', 'Medication items', record.fhirMedications, [
-        column('name', 'Name', m => m.name, { isRowKey: true }),
+        column('name', 'Name', m => <>{m.name}<Markers mark={{ codes: [m.snomedCode] }} /></>, { isRowKey: true, getValue: m => m.name }),
         column('code', 'SNOMED CT code', m => m.snomedCode),
       ]),
     ]} />
@@ -133,6 +137,7 @@ export function Lists({ record }: { record: GpConnectBundle }) {
       noun="lists"
       rows={record.lists}
       title={l => l.title ?? 'Untitled list'}
+      mark={l => ({ ids: [l.id], notForPfs: l.notForPfs })}
       columns={[
         column('title', 'List', l => l.title, { isRowKey: true }),
         dateColumn('date', 'Date', l => (l.date ? new Date(l.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : undefined)),

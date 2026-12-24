@@ -1,5 +1,6 @@
 // Pure mappings from the app's parsed record to what @clinical-cui/react expects.
 import type { GpConnectBundle, GpConnectMedication } from '../fhir/types'
+import { markSource, tagsFor } from './marks'
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
@@ -52,7 +53,13 @@ export function bannerAllergies(record: GpConnectBundle) {
   if (real.length) {
     return {
       status: 'known' as const,
-      items: real.map(a => ({ name: a.causativeAgent, reaction: a.reaction, lastUpdated: toIsoDate(a.dateRecorded) })),
+      items: real.map(a => ({
+        name: a.causativeAgent,
+        reaction: a.reaction,
+        lastUpdated: toIsoDate(a.dateRecorded),
+        note: tagsFor({ ids: [a.id], notForPfs: a.notForPfs, received: a.isTransferDegraded }, markSource(record))
+          .map(t => t.label).join(', ') || undefined,
+      })),
     }
   }
   if (active.length) return { status: 'none-known' as const }
@@ -61,8 +68,8 @@ export function bannerAllergies(record: GpConnectBundle) {
   return { status: 'not-recorded' as const }
 }
 
-export interface TrendReading { name: string; value?: string; unit?: string; date?: string }
-export interface Trend { id: string; name: string; unit?: string; points: Array<{ time: string; value: number; display: string }> }
+export interface TrendReading { name: string; value?: string; unit?: string; date?: string; flags?: string[] }
+export interface Trend { id: string; name: string; unit?: string; points: Array<{ time: string; value: number; display: string }>; flags: string[] }
 
 /** Numeric readings with the same name and unit on at least two dates. Values such
  * as "<5" are left out rather than plotted as if they were exact. */
@@ -72,9 +79,10 @@ export function trends(readings: TrendReading[]): Trend[] {
     const time = toIsoDate(r.date)
     if (!time || !r.value || !/^-?\d+(\.\d+)?$/.test(r.value.trim())) continue
     const id = `${r.name.toLowerCase()}|${r.unit ?? ''}`
-    const trend = groups.get(id) ?? { id, name: r.name, unit: r.unit, points: [] }
+    const trend = groups.get(id) ?? { id, name: r.name, unit: r.unit, points: [], flags: [] }
     // `display` keeps the recorded text: LineChart otherwise rounds to one decimal place.
     trend.points.push({ time, value: Number(r.value), display: r.value.trim() })
+    trend.flags = [...new Set([...trend.flags, ...(r.flags ?? [])])]
     groups.set(id, trend)
   }
   return [...groups.values()]

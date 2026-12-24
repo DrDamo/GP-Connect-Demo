@@ -14,6 +14,7 @@ export function Problems({ record }: { record: GpConnectBundle }) {
       noun="problems"
       rows={rows}
       title={p => p.problem}
+      mark={p => ({ ids: [p.id], codes: [p.snomedCode], notForPfs: p.notForPfs, text: p.problem })}
       columns={[
         column('problem', 'Problem', p => p.problem, { isRowKey: true }),
         column('status', 'Status', p => capitalise(p.clinicalStatus)),
@@ -29,7 +30,7 @@ export function Problems({ record }: { record: GpConnectBundle }) {
             ['Asserted', showDate(p.assertedDate)], ['Asserted by', p.asserter],
           ]} />
           <Notes title="Notes" notes={p.notes} />
-          <Notes title="Related problems" notes={p.relatedProblems.map(r => `${capitalise(r.type)}: ${record.problems.find(x => x.id === r.targetId)?.problem ?? 'not included'}`)} />
+          <Notes title="Related problems" notes={p.relatedProblems.map(r => `${capitalise(r.type)}: ${describe(record, r.targetId)}`)} />
           <Notes title="Linked items" notes={p.linkedItems.map(l => describe(record, l.id, l.description))} />
         </>
       )}
@@ -54,6 +55,7 @@ export function Consultations({ record }: { record: GpConnectBundle }) {
       noun="consultations"
       rows={record.consultations}
       title={c => [showDate(c.date), c.type].filter(Boolean).join(' · ') || 'Consultation'}
+      mark={c => ({ ids: [c.id, c.consultationListId], notForPfs: c.notForPfs })}
       columns={[
         { ...dateColumn<GpConnectBundle['consultations'][number]>('date', 'Date', c => c.date), isRowKey: true },
         column('type', 'Type', c => c.type),
@@ -93,6 +95,7 @@ export function Medications({ record }: { record: GpConnectBundle }) {
       noun="medications"
       rows={rows}
       title={m => m.drugName}
+      mark={m => ({ ids: [m.id, ...m.medicationRequestIds], codes: [m.snomedCode], notForPfs: m.notForPfs, text: m.drugName })}
       columns={[
         column('drug', 'Drug', m => <strong>{m.drugName}</strong>, { isRowKey: true, getValue: m => m.drugName }),
         column('dose', 'Dose instruction', m => m.dosageInstruction),
@@ -117,10 +120,11 @@ export function Medications({ record }: { record: GpConnectBundle }) {
             <Panel title="Issues" headingLevel={3} count={m.issues.length}>
               <Records<GpConnectMedication['issues'][number]>
                 caption="Issues"
+                mark={i => ({ ids: [i.id] })}
                 noun="issues"
                 rows={m.issues}
                 columns={[
-                  dateColumn('date', 'Issued', i => i.issueDate ?? i.startDate),
+                  { ...dateColumn<GpConnectMedication['issues'][number]>('date', 'Issued', i => i.issueDate ?? i.startDate), isRowKey: true },
                   column('quantity', 'Quantity', i => i.quantity),
                   column('duration', 'Duration', i => i.supplyDuration),
                   column('dose', 'Dose instruction', i => i.dosageInstruction),
@@ -148,6 +152,7 @@ export function Allergies({ record }: { record: GpConnectBundle }) {
       noun="allergy records"
       rows={rows}
       title={a => a.causativeAgent}
+      mark={a => ({ ids: [a.id], codes: [a.snomedCode], notForPfs: a.notForPfs, received: a.isTransferDegraded, text: a.causativeAgent })}
       columns={[
         column('agent', 'Causative agent', a => <strong>{a.causativeAgent}</strong>, { isRowKey: true, getValue: a => a.causativeAgent }),
         column('reaction', 'Reaction', a => a.reaction),

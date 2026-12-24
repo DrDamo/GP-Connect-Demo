@@ -14,3 +14,9 @@
 .rv-nav { flex: none; overflow-y: auto; }
 .rv-content { flex: 1; min-width: 0; overflow: auto; padding: var(--space-4); }
 .rv-note { list-style: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.rv-tag { display: inline-block; margin-left: var(--space-2); padding: 0 var(--space-1); border: 1px solid currentColor; border-radius: var(--radius-sm); font-size: var(--font-size-label); line-height: var(--line-height-label); font-weight: 600; white-space: nowrap; }
+.rv-tag--restricted { color: var(--restricted); background: var(--restricted-surface); }
+.rv-tag--warning { color: var(--warning); background: var(--warning-surface); }
+.rv-tag--danger { color: var(--danger); background: var(--danger-surface); }
+.rv-tag--neutral { color: var(--ink-muted); background: var(--surface-muted); }

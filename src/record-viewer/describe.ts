@@ -1,8 +1,27 @@
 import type { GpConnectBundle } from '../fhir/types'
 import { formatCodedDataValue } from '../fhir/utils'
+import { markSource, tagsFor, type Mark } from './marks'
 
-/** A readable label for any item another item points at. */
+/** The markers of any item, found by id. */
+function markOf(record: GpConnectBundle, id: string): Mark {
+  const med = record.medications.find(m => m.id === id || m.medicationRequestIds.some(r => r.endsWith(id)))
+  if (med) return { ids: [med.id, ...med.medicationRequestIds], codes: [med.snomedCode], notForPfs: med.notForPfs }
+  const results = record.investigations.flatMap(i => i.results)
+  const item = [
+    record.problems, record.allergies, record.codedData, record.immunisations, record.investigations,
+    results, record.referrals, record.diaryEntries, record.documents,
+  ].flatMap(rows => rows as Array<{ id: string; notForPfs?: boolean; isTransferDegraded?: boolean; snomedCode?: string }>)
+    .find(row => row.id === id)
+  return { ids: [id], codes: [item?.snomedCode], notForPfs: item?.notForPfs, received: item?.isTransferDegraded }
+}
+
+/** A readable label for any item another item points at, with its markers. */
 export function describe(record: GpConnectBundle, id: string, fallback?: string): string {
+  const tags = tagsFor(markOf(record, id), markSource(record))
+  return [label(record, id, fallback), ...tags.map(t => `[${t.label}]`)].join(' ')
+}
+
+function label(record: GpConnectBundle, id: string, fallback?: string): string {
   const med = record.medications.find(m => m.id === id || m.medicationRequestIds.some(r => r.endsWith(id)))
   if (med) return `Medication: ${med.drugName}`
   const problem = record.problems.find(p => p.id === id)
