@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, lazy, Suspense } from 'react'
 import { FileUpload } from './components/FileUpload'
 import { FileHistoryPanel } from './components/FileHistoryPanel'
 import { addFileHistoryEntry } from './lib/fileHistory'
@@ -47,7 +47,10 @@ import type { ValidationResult, GpConnectBundle } from './fhir/types'
 import type { DomainId } from './components/clinical/domains'
 import sampleBundle from './sample-data/medications-bundle.json'
 
-type ActiveTab = 'clinical' | 'raw' | 'validation' | 'inspector' | 'training' | 'builder' | 'patients' | 'account' | 'app-guide' | 'tools'
+// Lazy so the component library and its styles load only when the tab is opened.
+const RecordViewer = lazy(() => import('./record-viewer/RecordViewer'))
+
+type ActiveTab = 'clinical' | 'record-viewer' | 'raw' | 'validation' | 'inspector' | 'training' | 'builder' | 'patients' | 'account' | 'app-guide' | 'tools'
 
 interface LoadedBundle {
   source: string
@@ -605,13 +608,13 @@ function AppContent() {
             >
               ← Back
             </button>
-            {(['inspector', 'clinical', 'raw', 'validation'] as ActiveTab[]).filter(() => !!loaded).map(t => (
+            {(['inspector', 'clinical', 'record-viewer', 'raw', 'validation'] as ActiveTab[]).filter(() => !!loaded).map(t => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
                 className="px-4 py-2 text-sm font-medium rounded-t transition-colors capitalize text-nhs-grey-2 hover:text-nhs-blue"
               >
-                {t === 'clinical' ? 'Clinical View' : t === 'raw' ? 'Raw Source' : t === 'validation' ? 'Validation' : 'Inspector'}
+                {t === 'clinical' ? 'Clinical View' : t === 'record-viewer' ? 'Record Viewer' : t === 'raw' ? 'Raw Source' : t === 'validation' ? 'Validation' : 'Inspector'}
               </button>
             ))}
             <button className="px-4 py-2 text-sm font-medium rounded-t bg-white border border-b-white border-nhs-grey-4 text-nhs-blue -mb-px">
@@ -825,7 +828,7 @@ function AppContent() {
                 ← Build a Record
               </button>
             )}
-            {(['inspector', 'clinical', 'raw', 'validation', 'training', 'app-guide'] as ActiveTab[]).map(t => (
+            {(['inspector', 'clinical', 'record-viewer', 'raw', 'validation', 'training', 'app-guide'] as ActiveTab[]).map(t => (
               <button
                 key={t}
                 onClick={() => {
@@ -839,7 +842,7 @@ function AppContent() {
                     : 'text-nhs-grey-2 hover:text-nhs-blue'
                 }`}
               >
-                {t === 'clinical' ? 'Clinical View' : t === 'raw' ? 'Raw Source' : t === 'validation' ? 'Validation' : t === 'inspector' ? 'Inspector' : t === 'app-guide' ? 'App Guide' : 'Training'}
+                {t === 'clinical' ? 'Clinical View' : t === 'record-viewer' ? 'Record Viewer' : t === 'raw' ? 'Raw Source' : t === 'validation' ? 'Validation' : t === 'inspector' ? 'Inspector' : t === 'app-guide' ? 'App Guide' : 'Training'}
                 {t === 'validation' && loaded.validation.issues.some(i => i.severity === 'error') && (
                   <span className="ml-1.5 px-1.5 py-0.5 text-xs bg-nhs-red text-white rounded-full">
                     {loaded.validation.issues.filter(i => i.severity === 'error').length}
@@ -861,6 +864,14 @@ function AppContent() {
             {tab === 'clinical' && (
               <div className="rounded-lg border border-nhs-grey-4 h-full overflow-hidden">
                 <ClinicalView record={loaded.record} onJumpToSource={handleJumpToSource} onOpenTraining={handleOpenTraining} />
+              </div>
+            )}
+
+            {tab === 'record-viewer' && (
+              <div className="rounded-lg border border-nhs-grey-4 h-full overflow-hidden">
+                <Suspense fallback={<div className="p-4 text-sm text-nhs-grey-3">Loading…</div>}>
+                  <RecordViewer record={loaded.record} />
+                </Suspense>
               </div>
             )}
 
