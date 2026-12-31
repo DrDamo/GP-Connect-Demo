@@ -20,4 +20,4 @@ Billing isn't active yet — this section is a placeholder for a future paid pla
 
 ## Onboarding & Help
 
-This section lists each guided tour in the app, whether you've completed it, and a button to restart it. There's also a button to reset dismissed info-hint tooltips, and a link to open this App Guide.
+This section lists every tutorial in the app: the tour for each page and the more detailed tutorials for particular features. Any you've finished or dismissed has a "Show again" button, and you can bring them all back at once. There's also a button to reset dismissed info-hint tooltips, and a link to open this App Guide.

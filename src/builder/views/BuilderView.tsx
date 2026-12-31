@@ -517,7 +517,9 @@ export function BuilderView({
         </div>
 
         <div className={`flex-1 overflow-auto p-4 bg-nhs-grey-5 dark:bg-canvas ${showPreview ? 'hidden sm:block' : ''}`}>
-          <SnomedTermsContext.Provider value={registerTerm}>{renderForm()}</SnomedTermsContext.Provider>
+          <div data-tour={`builder-form-${activeDomain}`}>
+            <SnomedTermsContext.Provider value={registerTerm}>{renderForm()}</SnomedTermsContext.Provider>
+          </div>
         </div>
 
         {showPreview && (

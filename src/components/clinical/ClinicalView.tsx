@@ -107,6 +107,7 @@ export function ClinicalView({ record, onJumpToSource, onOpenTraining, onViewRec
         {domainWarnings[activeDomain] && (
           <DomainWarningBanner warning={domainWarnings[activeDomain]!} />
         )}
+        <div data-tour={`domain-${activeDomain}`}>
         {activeDomain === 'medications' && (
           <MedicationsView record={record} selectedId={selectedId} onSelect={handleSelect} onJumpToSource={onJumpToSource} onJumpToRecord={handleJumpToRecord} />
         )}
@@ -143,6 +144,7 @@ export function ClinicalView({ record, onJumpToSource, onOpenTraining, onViewRec
         {activeDomain === 'lists' && (
           <ListsView bundle={record} selectedId={selectedId} onSelect={handleSelect} onJumpToSource={onJumpToSource} onJumpToRecord={handleJumpToRecord} />
         )}
+        </div>
         </div>
       </div>
     </div>

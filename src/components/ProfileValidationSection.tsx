@@ -188,7 +188,7 @@ export function ProfileValidationSection({ source, format, onJumpToSource }: Pro
   }
 
   return (
-    <div className="rounded-lg border border-nhs-grey-4 dark:border-line overflow-hidden shrink-0">
+    <div data-tour="validation-profile" className="rounded-lg border border-nhs-grey-4 dark:border-line overflow-hidden shrink-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-nhs-grey-5 dark:bg-raised">
         <div className="min-w-0">
           <div className="text-sm font-semibold text-nhs-grey-1 dark:text-ink">GP Connect profile validation</div>

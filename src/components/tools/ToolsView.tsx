@@ -38,7 +38,9 @@ export function ToolsView() {
           >
             ← All tools
           </button>
-          <Tool />
+          <div data-tour="code-checker">
+            <Tool />
+          </div>
         </div>
       </div>
     )
@@ -46,7 +48,7 @@ export function ToolsView() {
 
   return (
     <div className="h-full overflow-y-auto p-6">
-      <div className="max-w-4xl mx-auto space-y-4">
+      <div data-tour="tools-page" className="max-w-4xl mx-auto space-y-4">
         <div>
           <h2 className="text-xl font-semibold text-nhs-grey-1 dark:text-ink">Tools</h2>
           <p className="text-sm text-nhs-grey-3 dark:text-muted mt-1">

@@ -72,12 +72,12 @@ export function SharedPatientsView({ onLoadDraft }: Props) {
         <h2 className="text-sm font-semibold text-nhs-grey-1 dark:text-ink">
           Shared Patients
         </h2>
-        <button onClick={fetchRows} className="text-xs text-nhs-blue hover:underline">
+        <button data-tour="patients-refresh" onClick={fetchRows} className="text-xs text-nhs-blue hover:underline">
           Refresh
         </button>
       </div>
 
-      <div className="flex-1 overflow-auto p-4">
+      <div data-tour="patients-list" className="flex-1 overflow-auto p-4">
         {loading ? (
           <p className="text-sm text-nhs-grey-3 dark:text-muted py-8 text-center">Loading…</p>
         ) : error ? (

@@ -17,6 +17,8 @@ import { isAuthEnabled } from './lib/api'
 import { OnboardingProvider, useOnboarding } from './onboarding/OnboardingContext'
 import { GuideNavProvider } from './onboarding/GuideNavContext'
 import { TourOverlay } from './onboarding/TourOverlay'
+import { FeaturePrompt } from './onboarding/FeaturePrompt'
+import { PAGE_TOURS, TRAINING_DISCLAIMER_ID } from './onboarding/tourDefinitions'
 import { HelpMenu } from './onboarding/HelpMenu'
 import { InfoHint } from './onboarding/InfoHint'
 import { AppGuideView, type GuidePageId } from './onboarding/AppGuideView'
@@ -102,7 +104,7 @@ function AppContent() {
   // drafts, training examples all go through handleLoad directly).
   const [loadedFromBuilder, setLoadedFromBuilder] = useState(false)
 
-  const { startTour, isTourCompleted } = useOnboarding()
+  const { ready, startTour, isTourDone, isTourSnoozed, isHintDismissed } = useOnboarding()
 
   // `tab` keeps its last value (e.g. 'clinical') while the home/get-started
   // screen is shown, since that screen is gated on `!loaded` rather than a
@@ -119,22 +121,14 @@ function AppContent() {
     setTab('app-guide')
   }, [tab])
 
-  // Auto-trigger short contextual tours the first time a user reaches each area.
-  useEffect(() => {
-    if (!loaded && !isTourCompleted('home')) startTour('home')
-  }, [loaded, isTourCompleted, startTour])
+  // Tutorials wait while a dialog needs an answer first.
+  const tutorialsBlocked = degradePrompt !== null || (visibleTab === 'training' && !isHintDismissed(TRAINING_DISCLAIMER_ID))
 
+  // A page's tour runs the first time someone reaches it.
   useEffect(() => {
-    if (loaded && tab === 'clinical' && !isTourCompleted('clinical-view')) startTour('clinical-view')
-  }, [loaded, tab, isTourCompleted, startTour])
-
-  useEffect(() => {
-    if (tab === 'inspector' && !isTourCompleted('inspector')) startTour('inspector')
-  }, [tab, isTourCompleted, startTour])
-
-  useEffect(() => {
-    if (tab === 'builder' && !isTourCompleted('builder')) startTour('builder')
-  }, [tab, isTourCompleted, startTour])
+    const id = PAGE_TOURS[visibleTab].id
+    if (ready && !tutorialsBlocked && !isTourDone(id) && !isTourSnoozed(id)) startTour(id)
+  }, [visibleTab, ready, tutorialsBlocked, isTourDone, isTourSnoozed, startTour])
 
   const handleBuilderDirtyChange = useCallback((isDirty: boolean) => {
     builderDirtyRef.current = isDirty
@@ -437,7 +431,8 @@ function AppContent() {
   return (
     <GuideNavProvider value={{ openGuide: handleOpenGuide }}>
     <div className="h-screen flex flex-col bg-nhs-grey-5 overflow-hidden">
-      <TourOverlay currentTab={tab} setTab={setTab} />
+      <TourOverlay />
+      <FeaturePrompt page={visibleTab} blocked={tutorialsBlocked} />
       {/* NHS-style header */}
       <header className="gpc-chrome bg-nhs-blue text-white shadow-md shrink-0">
         <div className="max-w-screen-2xl mx-auto px-4 py-3 flex items-center justify-between">

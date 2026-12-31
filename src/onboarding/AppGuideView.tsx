@@ -51,7 +51,7 @@ export function AppGuideView({ initialPage, initialAnchor }: Props) {
 
   return (
     <div className="h-full overflow-hidden flex bg-nhs-grey-5 dark:bg-canvas">
-      <nav className="w-48 shrink-0 border-r border-nhs-grey-4 dark:border-line overflow-y-auto p-3 space-y-1">
+      <nav data-tour="guide-nav" className="w-48 shrink-0 border-r border-nhs-grey-4 dark:border-line overflow-y-auto p-3 space-y-1">
         <p className="text-[10px] font-semibold text-nhs-grey-3 dark:text-muted uppercase tracking-wide mb-2 px-2">
           App Guide
         </p>

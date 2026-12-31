@@ -95,7 +95,7 @@ export function FileHistoryPanel({ onOpen }: Props) {
   if (entries.length === 0) return null
 
   return (
-    <section className="bg-white dark:bg-canvas rounded-xl border border-nhs-grey-4 dark:border-line p-6 space-y-3">
+    <section data-tour="recent-files" className="bg-white dark:bg-canvas rounded-xl border border-nhs-grey-4 dark:border-line p-6 space-y-3">
       <div className="flex items-start gap-3">
         <div className="shrink-0 w-9 h-9 rounded-lg bg-blue-50 dark:bg-accent-soft text-nhs-blue flex items-center justify-center">
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

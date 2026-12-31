@@ -4,6 +4,7 @@ import { MarkdownContent } from './MarkdownContent'
 import { slugify } from './utils'
 import { useAuth } from '../../auth/AuthContext'
 import { useOnboarding } from '../../onboarding/OnboardingContext'
+import { TRAINING_DISCLAIMER_ID } from '../../onboarding/tourDefinitions'
 import { PencilIcon } from '../../builder/components/Icons'
 import { useTrainingContentOverrides } from './hooks/useTrainingContentOverrides'
 import { useTrainingNotes, type TrainingNote } from './hooks/useTrainingNotes'
@@ -221,8 +222,6 @@ function ApiTile({ tile, onClick }: { tile: ApiTileDef; onClick: () => void }) {
   )
 }
 
-const DISCLAIMER_HINT_ID = 'training-nhs-disclaimer'
-
 function TrainingDisclaimerModal({ onAcknowledge }: { onAcknowledge: () => void }) {
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -264,7 +263,7 @@ function TrainingDisclaimerModal({ onAcknowledge }: { onAcknowledge: () => void 
 
 function IntroPage({ onSelect }: { onSelect: (id: PageId) => void }) {
   return (
-    <div className="max-w-4xl mx-auto space-y-8 py-6">
+    <div data-tour="training-page" className="max-w-4xl mx-auto space-y-8 py-6">
       <div className="space-y-3">
         <h2 className="text-xl font-bold text-nhs-grey-1 dark:text-ink">GP Connect Training Resources</h2>
         <p className="text-sm text-nhs-grey-2 dark:text-ink-2 leading-relaxed max-w-2xl">
@@ -431,7 +430,7 @@ export function TrainingView({ initialPage, onNavigate, onLoadExample }: Props) 
   const { overrides, refetch: refetchOverrides } = useTrainingContentOverrides()
   const { notesByPage, addNote, updateNote, deleteNote } = useTrainingNotes()
   const { isHintDismissed, dismissHint } = useOnboarding()
-  const showDisclaimer = !isHintDismissed(DISCLAIMER_HINT_ID)
+  const showDisclaimer = !isHintDismissed(TRAINING_DISCLAIMER_ID)
 
   useEffect(() => {
     if (initialPage !== undefined) setPage(initialPage ?? null)
@@ -480,7 +479,7 @@ export function TrainingView({ initialPage, onNavigate, onLoadExample }: Props) 
       }
 
       {showDisclaimer && (
-        <TrainingDisclaimerModal onAcknowledge={() => dismissHint(DISCLAIMER_HINT_ID)} />
+        <TrainingDisclaimerModal onAcknowledge={() => dismissHint(TRAINING_DISCLAIMER_ID)} />
       )}
 
       {editingPage !== null && (

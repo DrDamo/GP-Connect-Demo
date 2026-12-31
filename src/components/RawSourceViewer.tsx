@@ -215,7 +215,7 @@ export function RawSourceViewer({ source, format, filename, hasOriginalSource, s
     )}
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 bg-nhs-grey-5 border-b border-nhs-grey-4 rounded-t-lg shrink-0">
+      <div data-tour="raw-toolbar" className="flex items-center justify-between px-3 py-2 bg-nhs-grey-5 border-b border-nhs-grey-4 rounded-t-lg shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-xs font-mono text-nhs-grey-2 truncate max-w-48">{filename}</span>
           <span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-nhs-grey-4 text-nhs-grey-1 uppercase">{format}</span>
@@ -305,7 +305,7 @@ export function RawSourceViewer({ source, format, filename, hasOriginalSource, s
       </div>
 
       {/* Source viewer — virtualised, renders only visible lines regardless of file size */}
-      <div ref={containerRef} className="flex-1 overflow-hidden rounded-b-lg">
+      <div ref={containerRef} data-tour="raw-source" className="flex-1 overflow-hidden rounded-b-lg">
         <CodeMirrorView
           ref={codeViewRef}
           source={source}

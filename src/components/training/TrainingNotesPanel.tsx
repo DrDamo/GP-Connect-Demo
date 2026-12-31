@@ -50,7 +50,7 @@ export function TrainingNotesPanel({ pageId, notes, onAdd, onUpdate, onDelete }:
   }
 
   return (
-    <div className="bg-white dark:bg-surface rounded-lg border border-nhs-grey-4 dark:border-line-strong p-6 space-y-4">
+    <div data-tour="training-notes" className="bg-white dark:bg-surface rounded-lg border border-nhs-grey-4 dark:border-line-strong p-6 space-y-4">
       <h3 className="text-sm font-semibold text-nhs-grey-1 dark:text-ink">
         Notes from your organisation
       </h3>

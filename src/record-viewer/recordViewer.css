@@ -11,7 +11,7 @@
 /* An opened banner with a long allergy list scrolls rather than being cut off. */
 .rv-banner { flex: 0 1 auto; max-height: 65%; overflow-y: auto; }
 .rv-body { display: flex; flex: 1; min-height: 0; }
-.rv-nav { flex: none; overflow-y: auto; }
+.rv-nav { flex: none; display: flex; overflow-y: auto; }
 .rv-content { flex: 1; min-width: 0; overflow: auto; padding: var(--space-4); }
 .rv-note { list-style: none; white-space: pre-wrap; overflow-wrap: anywhere; }
 
