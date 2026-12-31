@@ -23,7 +23,7 @@ export function VisualiseButton({ record, build, onJumpToSource, onJumpToRecord,
   if (!record.fhir) return null
   return (
     <>
-      <button
+      <button data-tour="visualise"
         type="button"
         onClick={e => { e.stopPropagation(); setOpen(true) }}
         title="Show how this connects to other resources"

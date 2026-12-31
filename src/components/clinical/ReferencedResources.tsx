@@ -51,7 +51,7 @@ export function ReferencedResources({ refs, practitioners, organisations, health
   if (displayed.length === 0) return null
 
   return (
-    <div className="mt-4 pt-4 border-t border-nhs-grey-4 space-y-2">
+    <div data-tour="referenced-resources" className="mt-4 pt-4 border-t border-nhs-grey-4 space-y-2">
       <p className="text-xs font-medium text-nhs-grey-3 uppercase tracking-wide flex items-center gap-1">
         Referenced resources
         <InfoHint topic="clinical.resource-card" />

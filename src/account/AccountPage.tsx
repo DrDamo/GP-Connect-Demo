@@ -3,13 +3,11 @@ import { useAuth } from '../auth/AuthContext'
 import { useOnboarding } from '../onboarding/OnboardingContext'
 import { InfoHint } from '../onboarding/InfoHint'
 import { useGuideNav } from '../onboarding/GuideNavContext'
-import { TOURS, type TourId } from '../onboarding/tourDefinitions'
+import { FEATURE_TUTORIALS, PAGE_TOURS } from '../onboarding/tourDefinitions'
 
-const ACCOUNT_TOURS: TourId[] = ['home', 'clinical-view', 'inspector', 'builder']
-
-function SectionCard({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function SectionCard({ title, description, tourId, children }: { title: string; description?: string; tourId?: string; children: React.ReactNode }) {
   return (
-    <div className="bg-white dark:bg-canvas rounded-lg border border-nhs-grey-4 dark:border-line p-5">
+    <div data-tour={tourId} className="bg-white dark:bg-canvas rounded-lg border border-nhs-grey-4 dark:border-line p-5">
       <h3 className="text-sm font-semibold text-nhs-grey-1 dark:text-ink">{title}</h3>
       {description && <p className="text-xs text-nhs-grey-3 dark:text-muted mt-0.5 mb-4">{description}</p>}
       <div className={description ? '' : 'mt-4'}>{children}</div>
@@ -100,7 +98,7 @@ export function AccountPage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="max-w-2xl mx-auto p-6 space-y-5">
-        <SectionCard title="Personal details" description="Visible to other members of your organisation.">
+        <SectionCard tourId="account-details" title="Personal details" description="Visible to other members of your organisation.">
           <form onSubmit={handleSaveProfile} className="space-y-4">
             <Field label="Full name">
               <input type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className={inputClass} />
@@ -155,7 +153,7 @@ export function AccountPage() {
           </form>
         </SectionCard>
 
-        <SectionCard title="Security" description="Change your account password.">
+        <SectionCard tourId="account-security" title="Security" description="Change your account password.">
           <form onSubmit={handleChangePassword} className="space-y-4">
             <Field label="New password">
               <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} autoComplete="new-password" minLength={8} className={inputClass} />
@@ -203,32 +201,48 @@ export function AccountPage() {
   )
 }
 
+const TUTORIAL_GROUPS = [
+  { title: 'Page tours', tours: Object.values(PAGE_TOURS) },
+  { title: 'Feature tutorials', tours: FEATURE_TUTORIALS },
+]
+
 function OnboardingSectionCard() {
-  const { isTourCompleted, restartTour, resetAllHints } = useOnboarding()
+  const { isTourDone, resetTours, resetAllHints } = useOnboarding()
   const guideNav = useGuideNav()
 
   return (
-    <SectionCard title="Onboarding &amp; Help" description="Replay guided tours or reset info-hint tooltips.">
+    <SectionCard title="Onboarding &amp; Help" tourId="account-tutorials" description="Choose which tutorials to show again, or reset info-hint tooltips.">
       <div className="space-y-3">
-        <ul className="space-y-2">
-          {ACCOUNT_TOURS.map(id => (
-            <li key={id} className="flex items-center justify-between text-sm">
-              <span className="flex items-center gap-2 text-nhs-grey-1 dark:text-ink">
-                {TOURS[id].label}
-                {isTourCompleted(id) && (
-                  <span className="text-xs text-nhs-green">✓ Completed</span>
-                )}
-              </span>
-              <button
-                onClick={() => restartTour(id)}
-                className="text-xs px-2.5 py-1 rounded border border-nhs-grey-4 dark:border-line-strong text-nhs-grey-2 dark:text-ink-2 hover:border-nhs-blue hover:text-nhs-blue transition-colors"
-              >
-                Restart tour
-              </button>
-            </li>
-          ))}
-        </ul>
+        {TUTORIAL_GROUPS.map(group => (
+          <div key={group.title}>
+            <h4 className="text-xs font-semibold text-nhs-grey-3 dark:text-muted uppercase tracking-wide mb-2">{group.title}</h4>
+            <ul className="space-y-2">
+              {group.tours.map(tour => (
+                <li key={tour.id} className="flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-2 text-nhs-grey-1 dark:text-ink">
+                    {tour.label}
+                    {isTourDone(tour.id) && <span className="text-xs text-nhs-green">✓ Seen or dismissed</span>}
+                  </span>
+                  {isTourDone(tour.id) && (
+                    <button
+                      onClick={() => resetTours(tour.id)}
+                      className="text-xs px-2.5 py-1 rounded border border-nhs-grey-4 dark:border-line-strong text-nhs-grey-2 dark:text-ink-2 hover:border-nhs-blue hover:text-nhs-blue transition-colors"
+                    >
+                      Show again
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
         <div className="flex items-center gap-3 pt-2 border-t border-nhs-grey-4 dark:border-line">
+          <button
+            onClick={() => resetTours()}
+            className="text-xs text-nhs-blue hover:underline"
+          >
+            Show all tutorials again
+          </button>
           <button
             onClick={resetAllHints}
             className="text-xs px-2.5 py-1.5 rounded border border-nhs-grey-4 dark:border-line-strong text-nhs-grey-2 dark:text-ink-2 hover:border-nhs-blue hover:text-nhs-blue transition-colors"

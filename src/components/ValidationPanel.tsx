@@ -137,7 +137,7 @@ function DegradeSection({ issues, open, onToggle }: {
   onToggle: () => void
 }) {
   return (
-    <div className="rounded-lg border border-amber-300 dark:border-warn-line overflow-hidden shrink-0">
+    <div data-tour="validation-degrades" className="rounded-lg border border-amber-300 dark:border-warn-line overflow-hidden shrink-0">
       <button
         onClick={onToggle}
         className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-amber-50 dark:bg-warn-bg hover:bg-amber-100 dark:hover:bg-warn-bg transition-colors text-left"
@@ -269,7 +269,7 @@ export function ValidationPanel({ result, onCleanRefs, source, format, onJumpToS
   return (
     <div className="h-full flex flex-col gap-3 min-h-0">
       {/* Summary bar */}
-      <div className={`shrink-0 flex items-center gap-3 p-3 rounded-lg border ${result.valid ? 'bg-green-50 border-green-300' : 'bg-red-50 border-red-300'}`}>
+      <div data-tour="validation-summary" className={`shrink-0 flex items-center gap-3 p-3 rounded-lg border ${result.valid ? 'bg-green-50 border-green-300' : 'bg-red-50 border-red-300'}`}>
         <span className={`text-lg font-bold ${result.valid ? 'text-nhs-green' : 'text-nhs-red'}`}>
           {result.valid ? '✓' : '✕'}
         </span>
@@ -313,7 +313,7 @@ export function ValidationPanel({ result, onCleanRefs, source, format, onJumpToS
 
       {/* Resource counts */}
       {Object.keys(result.resourceCounts).length > 0 && (
-        <div className="shrink-0 flex flex-wrap gap-2">
+        <div data-tour="validation-counts" className="shrink-0 flex flex-wrap gap-2">
           {Object.entries(result.resourceCounts).map(([rt, count]) => (
             <span key={rt} className="px-2 py-1 rounded text-xs bg-nhs-grey-5 text-nhs-grey-2 font-mono">
               {rt}: {count}
@@ -328,7 +328,7 @@ export function ValidationPanel({ result, onCleanRefs, source, format, onJumpToS
           passed get their own section too, last, since they're the least
           urgent. */}
       {(result.issues.length > 0 || result.passed.length > 0 || (source && format)) && (
-        <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
+        <div data-tour="validation-issues" className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
           {source && format && (
             <ProfileValidationSection source={source} format={format} onJumpToSource={onJumpToSource} />
           )}

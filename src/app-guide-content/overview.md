@@ -6,6 +6,14 @@ This guide covers how to *use* the GP Connect Demonstrator — where things are,
 
 The GP Connect Demonstrator is a viewer and inspector for GP Connect Access Record Structured FHIR bundles, plus a tool for building synthetic test patients. It's aimed at testing, demonstration, and learning — it is **not a clinical system**.
 
+## Tutorials
+
+Each page has a short tour that runs the first time you visit it. **View later** (or clicking outside it) hides it until your next browser session; **Dismiss forever** stops it for good.
+
+Once you've dealt with a page's tour, resting the pointer on part of the page may offer a tutorial for that feature. Clicking elsewhere counts as **Not this time**.
+
+Your choices are saved to your account, so they follow you between devices. The help button in the header replays any tutorial for the page you're on.
+
 ## Three ways to get a patient into the app
 
 1. **Upload or paste your own FHIR file** — loads straight into the live Clinical View / Inspector.

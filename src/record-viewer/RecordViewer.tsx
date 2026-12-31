@@ -120,16 +120,17 @@ export default function RecordViewer({ record }: { record: GpConnectBundle }) {
     <ClinicalLocaleProvider region="GB">
       <MarkContext.Provider value={markSource(record)}>
       <div className="cui-root rv">
-        <div className="rv-banner"><Banner record={record} /></div>
+        <div className="rv-banner" data-tour="rv-banner"><Banner record={record} /></div>
         <div className="rv-body">
+          <div className="rv-nav" data-tour="rv-nav">
           <SideNav
-            className="rv-nav"
             label="Record sections"
             current={section}
             onSelect={id => setSection(id as DomainId)}
             groups={[{ id: 'record', items: DOMAINS.map(d => ({ id: d.id, label: d.label, count: counts[d.id] })) }]}
           />
-          <div className="rv-content">
+          </div>
+          <div className="rv-content" data-tour="rv-content">
             <Stack gap={3}>
               <PageHeader title={DOMAIN_MAP[section].label} />
               {record.operationIssues?.map((issue, i) => (

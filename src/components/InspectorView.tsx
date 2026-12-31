@@ -549,7 +549,7 @@ export function InspectorView({ record, source, format, jumpToId, onJumpHandled,
             </h3>
             <p className="text-xs text-nhs-grey-3 mt-0.5 truncate">{sourceSubtitle}</p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0" data-tour="inspector-source-tools">
             {hasOriginalSource && (
               <div className="flex items-center rounded border border-nhs-grey-4 overflow-hidden" title="Some SNOMED CT codes were degraded on import — compare the file as uploaded against the converted version">
                 <button
