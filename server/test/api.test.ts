@@ -22,6 +22,12 @@ import { migrate } from '../src/migrate.js'
 
 const DATABASE_URL = process.env.DATABASE_URL
 if (!DATABASE_URL) throw new Error('DATABASE_URL is required')
+// seed() empties every table, so only ever run against a database that says it
+// is for tests. A development or live database must never match.
+const databaseName = decodeURIComponent(new URL(DATABASE_URL).pathname.slice(1))
+if (!databaseName.endsWith('_test')) {
+  throw new Error(`Refusing to run: these tests wipe their database, and "${databaseName}" does not end in _test`)
+}
 
 const here = dirname(fileURLToPath(import.meta.url))
 const PORT = 3900 + Math.floor(Math.random() * 90)
