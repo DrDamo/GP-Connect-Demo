@@ -6,7 +6,11 @@ import { Field } from './shared/FormField'
 import { DateField } from './shared/DateField'
 import { isoToDisplay } from './shared/partialDate'
 import { SelectField } from './shared/SelectField'
-import { PractitionerSelect } from './shared/PractitionerSelect'
+import { SnomedPicker } from './shared/SnomedPicker'
+import { CodedTermList } from './shared/CodedTermList'
+import { RefChecklist, RefSelect } from './shared/RefPickers'
+import { findRef, referralTitle, refOptions } from '../recordRefs'
+import { REFERRAL_METHODS, REFERRAL_PRIORITIES, REFERRAL_REASON_TAGS } from '../generate/referralCodes'
 import { BuilderModal } from '../components/BuilderModal'
 import { DeleteConfirmDialog } from '../components/DeleteConfirmDialog'
 import { LinkSection } from './shared/LinkSection'
@@ -22,25 +26,6 @@ interface Props {
   dispatch: React.Dispatch<DraftAction>
 }
 
-const PRIORITY_OPTS = [
-  { value: 'routine', label: 'Routine' },
-  { value: 'urgent', label: 'Urgent' },
-  { value: 'asap', label: 'ASAP' },
-  { value: 'stat', label: 'Stat' },
-]
-
-const INTENT_OPTS = [
-  { value: 'order', label: 'Order' },
-  { value: 'plan', label: 'Plan' },
-  { value: 'proposal', label: 'Proposal' },
-]
-
-const STATUS_OPTS = [
-  { value: 'active', label: 'Active' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'cancelled', label: 'Cancelled' },
-]
-
 function priorityBadgeClass(priority: string | undefined): string {
   if (!priority) return 'bg-gray-100 text-gray-600 dark:bg-raised dark:text-ink-2'
   if (['urgent', 'asap', 'stat'].includes(priority))
@@ -50,10 +35,12 @@ function priorityBadgeClass(priority: string | undefined): string {
 
 export function ReferralDisplayRow({
   referral,
+  draft,
   onEdit,
   onDelete,
 }: {
   referral: DraftReferral
+  draft: DraftRecord
   onEdit: () => void
   onDelete: () => void
 }) {
@@ -62,7 +49,7 @@ export function ReferralDisplayRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-sm font-medium text-nhs-grey-1 dark:text-ink truncate">
-            {referral.recipientName || 'Unnamed referral'}
+            {referralTitle(draft, referral) || 'Unnamed referral'}
           </span>
           {referral.priority && (
             <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${priorityBadgeClass(referral.priority)}`}>
@@ -72,7 +59,7 @@ export function ReferralDisplayRow({
         </div>
         <div className="text-xs text-nhs-grey-3 mt-0.5 flex items-center gap-2">
           {referral.date && <span>{isoToDisplay(referral.date)}</span>}
-          {referral.status && <span>{referral.status}</span>}
+          {referral.reasons?.[0]?.term && <span className="truncate">{referral.reasons[0].term}</span>}
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0 ml-2">
@@ -101,6 +88,8 @@ export function ReferralCard({
     dispatch({ type: 'UPDATE_REFERRAL', payload: { _tempId: referral._tempId, updates } })
 
   const expanded = isModal ? true : open
+  const requesterIsPractitioner = findRef(draft, referral.requesterTempId, ['Practitioner']) !== undefined
+  const hasRelated = !!(referral.basedOnTempIds?.length || referral.replacesTempIds?.length || referral.groupIdentifierValue)
 
   return (
     <div className="border border-nhs-grey-4 dark:border-line-strong rounded-lg overflow-hidden mb-2">
@@ -118,7 +107,7 @@ export function ReferralCard({
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
             <span className="text-sm font-medium text-nhs-grey-1">
-              {referral.recipientName || 'New referral'}
+              {referralTitle(draft, referral) || 'New referral'}
             </span>
             {referral.priority && (
               <span className="text-xs text-nhs-grey-3">{referral.priority}</span>
@@ -137,48 +126,154 @@ export function ReferralCard({
 
       {expanded && (
         <div className="p-3 bg-white dark:bg-canvas space-y-3">
-          <div className="grid grid-cols-2 gap-2">
-            <DateField label="Date" value={referral.date ?? ''} onChange={v => upd({ date: v })} />
-            <Field label="Recipient name" value={referral.recipientName ?? ''} onChange={v => upd({ recipientName: v })} required />
-          </div>
+          <p className="text-xs text-nhs-grey-3 dark:text-muted">
+            Status (<code>unknown</code>) and intent (<code>order</code>) are fixed by the GP Connect profile.
+          </p>
 
           <div className="grid grid-cols-3 gap-2">
+            <DateField label="Date (authored on)" value={referral.date ?? ''} onChange={v => upd({ date: v })} />
             <SelectField
               label="Priority"
               value={referral.priority ?? ''}
-              onChange={v => upd({ priority: v as DraftReferral['priority'] })}
-              options={PRIORITY_OPTS}
+              onChange={v => upd({ priority: (v || undefined) as DraftReferral['priority'] })}
+              options={REFERRAL_PRIORITIES}
               placeholder="— Select —"
             />
             <SelectField
-              label="Intent"
-              value={referral.intent ?? ''}
-              onChange={v => upd({ intent: v })}
-              options={INTENT_OPTS}
+              label="Referral method"
+              value={referral.method ?? ''}
+              onChange={v => upd({ method: v || undefined })}
+              options={REFERRAL_METHODS}
               placeholder="— Select —"
-              required
-            />
-            <SelectField
-              label="Status"
-              value={referral.status ?? ''}
-              onChange={v => upd({ status: v })}
-              options={STATUS_OPTS}
-              placeholder="— Select —"
-              required
             />
           </div>
 
-          <Field label="Reason" value={referral.reason ?? ''} onChange={v => upd({ reason: v })} />
-          <Field label="Description" value={referral.description ?? ''} onChange={v => upd({ description: v })} required />
-          <Field label="Associated text" value={referral.associatedText ?? ''} onChange={v => upd({ associatedText: v })} />
-
-          <PractitionerSelect
-            label="Requester"
-            draft={draft}
-            value={referral.requesterTempId}
-            onChange={v => upd({ requesterTempId: v })}
-            required
+          <CodedTermList
+            label="Reason"
+            addLabel="Add reason"
+            terms={referral.reasons ?? []}
+            onChange={reasons => upd({ reasons })}
+            semanticTag={REFERRAL_REASON_TAGS}
           />
+          <Field label="Description" value={referral.description ?? ''} onChange={v => upd({ description: v })} />
+
+          <div className="grid grid-cols-2 gap-2">
+            <SnomedPicker
+              label="Referral type"
+              value={referral.typeTerm ?? ''}
+              code={referral.typeCode}
+              subset="referral-type"
+              onChange={({ value, code }) => upd({ typeTerm: value, typeCode: code })}
+            />
+            <SnomedPicker
+              label="Specialty"
+              value={referral.specialtyTerm ?? ''}
+              code={referral.specialtyCode}
+              subset="specialty"
+              onChange={({ value, code }) => upd({ specialtyTerm: value, specialtyCode: code })}
+            />
+          </div>
+          <CodedTermList
+            label="Service requested"
+            addLabel="Add service"
+            terms={referral.servicesRequested ?? []}
+            onChange={servicesRequested => upd({ servicesRequested })}
+          />
+
+          <div className="grid grid-cols-3 gap-2">
+            <DateField label="Occurrence date" value={referral.occurrenceDate ?? ''} onChange={v => upd({ occurrenceDate: v })} />
+            <DateField label="Occurrence start" value={referral.occurrenceStart ?? ''} onChange={v => upd({ occurrenceStart: v })} />
+            <DateField label="Occurrence end" value={referral.occurrenceEnd ?? ''} onChange={v => upd({ occurrenceEnd: v })} />
+          </div>
+          {referral.occurrenceDate && (referral.occurrenceStart || referral.occurrenceEnd) && (
+            <p className="text-xs text-warn">Only one occurrence is sent: the start/end period is used and the single date is ignored.</p>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <RefSelect
+              label="Requester"
+              options={refOptions(draft, ['Practitioner', 'Organization', 'Patient'])}
+              value={referral.requesterTempId}
+              onChange={v => upd({ requesterTempId: v })}
+            />
+            <RefSelect
+              label="On behalf of"
+              hint={requesterIsPractitioner ? undefined : '(practitioner requester only)'}
+              options={refOptions(draft, ['Organization'])}
+              value={referral.onBehalfOfOrgTempId}
+              onChange={v => upd({ onBehalfOfOrgTempId: v })}
+              disabled={!requesterIsPractitioner}
+            />
+          </div>
+
+          <RefChecklist
+            label="Recipients"
+            sideBySide
+            options={refOptions(draft, ['Organization', 'Practitioner'])}
+            value={referral.recipientTempIds ?? []}
+            onChange={ids => upd({ recipientTempIds: ids })}
+            emptyText="No organisations or practitioners yet — add them in Admin."
+          />
+          <Field
+            label="Other recipient (name only)"
+            value={referral.recipientName ?? ''}
+            onChange={v => upd({ recipientName: v })}
+          />
+
+          <RefChecklist
+            label="Supporting information"
+            options={refOptions(draft, ['DocumentReference', 'DiagnosticReport', 'Observation'])}
+            value={referral.supportingInfoTempIds ?? []}
+            onChange={ids => upd({ supportingInfoTempIds: ids })}
+            emptyText="No documents, investigations or coded data yet."
+          />
+
+          <div className="space-y-2">
+            <Field label="Note" value={referral.associatedText ?? ''} onChange={v => upd({ associatedText: v })} />
+            {referral.associatedText && (
+              <div className="grid grid-cols-2 gap-2">
+                <RefSelect
+                  label="Note author"
+                  options={refOptions(draft, ['Practitioner'])}
+                  value={referral.noteAuthorTempId}
+                  onChange={v => upd({ noteAuthorTempId: v })}
+                />
+                <DateField label="Note date" value={referral.noteDate ?? ''} onChange={v => upd({ noteDate: v })} />
+              </div>
+            )}
+          </div>
+
+          <details className="border-t border-nhs-grey-4 dark:border-line pt-2" open={hasRelated}>
+            <summary className="text-xs font-semibold text-nhs-grey-2 dark:text-muted uppercase tracking-wide cursor-pointer">
+              Related requests and grouping
+            </summary>
+            <div className="space-y-3 mt-2">
+              <RefChecklist
+                label="Based on"
+                options={refOptions(draft, ['ReferralRequest', 'ProcedureRequest']).filter(o => o.tempId !== referral._tempId)}
+                value={referral.basedOnTempIds ?? []}
+                onChange={ids => upd({ basedOnTempIds: ids })}
+                emptyText="No other referrals or diary entries yet."
+              />
+              <RefChecklist
+                label="Replaces"
+                options={refOptions(draft, ['ReferralRequest']).filter(o => o.tempId !== referral._tempId)}
+                value={referral.replacesTempIds ?? []}
+                onChange={ids => upd({ replacesTempIds: ids })}
+                emptyText="No other referrals yet."
+              />
+              <div className="grid grid-cols-3 gap-2">
+                <Field label="Group identifier" value={referral.groupIdentifierValue ?? ''} onChange={v => upd({ groupIdentifierValue: v })} />
+                <Field label="Group identifier system" value={referral.groupIdentifierSystem ?? ''} onChange={v => upd({ groupIdentifierSystem: v })} placeholder="https://…" />
+                <RefSelect
+                  label="Assigned by"
+                  options={refOptions(draft, ['Organization'])}
+                  value={referral.groupIdentifierAssignerTempId}
+                  onChange={v => upd({ groupIdentifierAssignerTempId: v })}
+                />
+              </div>
+            </div>
+          </details>
 
           <ConfidentialityCheckboxes
             confidential={referral.confidential}
@@ -258,6 +353,7 @@ export function ReferralForm({ draft, dispatch }: Props) {
         <ReferralDisplayRow
           key={referral._tempId}
           referral={referral}
+          draft={draft}
           onEdit={() => handleEdit(referral)}
           onDelete={() => setDeleteTarget(referral._tempId)}
         />
@@ -265,9 +361,10 @@ export function ReferralForm({ draft, dispatch }: Props) {
 
       {modalState && activeReferral && (
         <BuilderModal
-          title={activeReferral.recipientName ? `Edit: ${activeReferral.recipientName}` : 'Add Referral'}
+          title={referralTitle(draft, activeReferral) ? `Edit: ${referralTitle(draft, activeReferral)}` : 'Add Referral'}
           onDone={handleDone}
           onCancel={handleCancel}
+          size="wide"
         >
           <ReferralCard
             referral={activeReferral}
@@ -280,7 +377,7 @@ export function ReferralForm({ draft, dispatch }: Props) {
 
       {deleteTarget && deleteReferral && (
         <DeleteConfirmDialog
-          label={deleteReferral.recipientName || 'this referral'}
+          label={referralTitle(draft, deleteReferral) || 'this referral'}
           onConfirm={handleDeleteConfirm}
           onCancel={() => setDeleteTarget(null)}
         />

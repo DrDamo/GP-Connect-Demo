@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { DegradeOriginsContext } from './degradeContext'
+import { ViewFhirContext } from './viewFhirContext'
 import { degradeOriginsById } from '../../fhir/degradeNote'
 import { DomainNav } from './DomainNav'
 import { MedicationsView } from './MedicationsView'
@@ -23,9 +24,11 @@ interface Props {
   record: GpConnectBundle
   onJumpToSource?: (id: string) => void
   onOpenTraining?: (domain: DomainId) => void
+  /** Opens a record in the Inspector, selected, beside its FHIR. */
+  onViewRecordFhir?: (domain: DomainId, id: string) => void
 }
 
-export function ClinicalView({ record, onJumpToSource, onOpenTraining }: Props) {
+export function ClinicalView({ record, onJumpToSource, onOpenTraining, onViewRecordFhir }: Props) {
   const [activeDomain, setActiveDomain] = useState<DomainId>('problems')
   const [selectedId, setSelectedId] = useState<string | undefined>()
   const jumpTargetIdRef = useRef<string | undefined>(undefined)
@@ -76,6 +79,7 @@ export function ClinicalView({ record, onJumpToSource, onOpenTraining }: Props) 
 
   return (
     <DegradeOriginsContext.Provider value={degradeOrigins}>
+    <ViewFhirContext.Provider value={onViewRecordFhir && (id => onViewRecordFhir(activeDomain, id))}>
     <div className="flex h-full overflow-hidden">
       <div data-tour="clinical-domain-nav">
         <DomainNav active={activeDomain} onSelect={handleDomainSelect} counts={counts} />
@@ -142,6 +146,7 @@ export function ClinicalView({ record, onJumpToSource, onOpenTraining }: Props) 
         </div>
       </div>
     </div>
+    </ViewFhirContext.Provider>
     </DegradeOriginsContext.Provider>
   )
 }

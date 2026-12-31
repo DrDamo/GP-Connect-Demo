@@ -1,10 +1,12 @@
 import { useDegradeOrigin } from './degradeContext'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type React from 'react'
 import { SNOMED_SYSTEM } from '../../fhir/snomedDegrade'
 import { useAnchoredDropdown } from '../../hooks/useAnchoredDropdown'
 import type { CodeStatus } from '../../fhir/types'
+import { ViewFhirContext } from './viewFhirContext'
+import { ViewFhirLink } from './ViewFhirLink'
 
 export interface DomainColumn<T> {
   label: string
@@ -196,6 +198,7 @@ export function DomainTable<T extends { id: string; notForPfs?: boolean }>({
   forceExpandIds?: string[]
 }) {
   const selectedRowRef = useRef<HTMLTableRowElement | null>(null)
+  const canViewFhir = !!useContext(ViewFhirContext) && !!onSelect
   const [expandedTreeIds, setExpandedTreeIds] = useState<Set<string>>(() => new Set())
   const toggleTree = (id: string) => setExpandedTreeIds(prev => {
     const next = new Set(prev)
@@ -216,11 +219,20 @@ export function DomainTable<T extends { id: string; notForPfs?: boolean }>({
     })
   }, [forceExpandIds])
 
+  // Once per selection. Also watches the tree, as a selected child row only
+  // exists after its parents have been expanded.
+  const scrolledIdRef = useRef<string | undefined>(undefined)
   useEffect(() => {
-    if (selectedId && selectedRowRef.current) {
-      selectedRowRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (!selectedId) scrolledIdRef.current = undefined
+    const row = selectedRowRef.current
+    if (selectedId && row && scrolledIdRef.current !== selectedId) {
+      scrolledIdRef.current = selectedId
+      // Stop short of the top by the sticky header's height, or it covers the row.
+      const header = row.closest('table')?.tHead
+      row.style.scrollMarginTop = `${header?.offsetHeight ?? 0}px`
+      row.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
-  }, [selectedId])
+  }, [selectedId, expandedTreeIds])
 
   if (items.length === 0) {
     return (
@@ -234,9 +246,14 @@ export function DomainTable<T extends { id: string; notForPfs?: boolean }>({
   // so "Not for PFS" tagging stays consistent — only shown when at least one
   // row actually has it, so tables with no NOPAT items are unaffected.
   const showNotForPfsColumn = collectWithDescendants(items, getChildren).some(item => item.notForPfs)
-  const effectiveColumns: DomainColumn<T>[] = showNotForPfsColumn
-    ? [...columns, { label: '', className: 'w-px whitespace-nowrap', render: item => item.notForPfs ? <NotForPfsBadge /> : null }]
-    : columns
+  const effectiveColumns: DomainColumn<T>[] = [...columns]
+  if (showNotForPfsColumn) {
+    effectiveColumns.push({ label: '', className: 'w-px whitespace-nowrap', render: item => item.notForPfs ? <NotForPfsBadge /> : null })
+  }
+  // Always present (filled on the selected row only) so selecting doesn't shift the columns.
+  if (canViewFhir) {
+    effectiveColumns.push({ label: '', className: 'w-px whitespace-nowrap', render: item => item.id === selectedId ? <ViewFhirLink id={item.id} /> : null })
+  }
 
   const renderRow = (item: T, depth: number): React.ReactNode => {
     const isSelected = item.id === selectedId

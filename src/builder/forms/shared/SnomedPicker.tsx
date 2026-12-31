@@ -64,6 +64,9 @@ export interface SnomedPickerProps {
   label?: string
   /** Comma-separated SNOMED semantic tags to filter results, e.g. "disorder,finding" */
   semanticTag?: string
+  /** A named server-side subset to search instead of a semantic tag, e.g.
+   * "referral-type" or "specialty" (see SNOMED_SUBSET_ECL in server/src/fhir/mappers.ts) */
+  subset?: string
   required?: boolean
 }
 
@@ -272,7 +275,7 @@ function ConfigModal({ onClose, onSaved }: ConfigModalProps) {
 // SnomedPicker
 // ---------------------------------------------------------------------------
 
-export function SnomedPicker({ value, onChange, code, label = 'SNOMED CT', semanticTag, required }: SnomedPickerProps) {
+export function SnomedPicker({ value, onChange, code, label = 'SNOMED CT', semanticTag, subset, required }: SnomedPickerProps) {
   const [config, setConfig] = useState<Partial<SnomedConfig>>(loadConfig)
   const [showConfig, setShowConfig] = useState(false)
 
@@ -321,7 +324,8 @@ export function SnomedPicker({ value, onChange, code, label = 'SNOMED CT', seman
     setError(null)
     try {
       const params = new URLSearchParams({ q, limit: '10' })
-      if (semanticTag) params.set('semantic_tag', semanticTag)
+      if (subset) params.set('subset', subset)
+      else if (semanticTag) params.set('semantic_tag', semanticTag)
       const url = `${cfg.serverUrl}/api/snomed/search?${params}`
       const headers = await terminologyHeaders(cfg.token)
       const res = await fetch(url, { headers, signal: controller.signal })
@@ -355,7 +359,7 @@ export function SnomedPicker({ value, onChange, code, label = 'SNOMED CT', seman
     } finally {
       if (abortRef.current === controller) setIsLoading(false)
     }
-  }, [semanticTag])
+  }, [semanticTag, subset])
 
   // Search is triggered imperatively from actual keystrokes (not reactively off
   // `value`) so that loading an existing coded value never auto-opens the dropdown.
