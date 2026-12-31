@@ -1,0 +1,22 @@
+/* The library's tokens.css sets --font-sans/--font-mono on :root, which would
+   restyle the rest of the app once this view has loaded. Put the app's back and
+   give the library its own stack inside the viewer only. */
+:root {
+  --font-sans: "IBM Plex Sans", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.rv, .cui-root { --font-sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+
+.rv { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+/* An opened banner with a long allergy list scrolls rather than being cut off. */
+.rv-banner { flex: 0 1 auto; max-height: 65%; overflow-y: auto; }
+.rv-body { display: flex; flex: 1; min-height: 0; }
+.rv-nav { flex: none; overflow-y: auto; }
+.rv-content { flex: 1; min-width: 0; overflow: auto; padding: var(--space-4); }
+.rv-note { list-style: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.rv-tag { display: inline-block; margin-left: var(--space-2); padding: 0 var(--space-1); border: 1px solid currentColor; border-radius: var(--radius-sm); font-size: var(--font-size-label); line-height: var(--line-height-label); font-weight: 600; white-space: nowrap; }
+.rv-tag--restricted { color: var(--restricted); background: var(--restricted-surface); }
+.rv-tag--warning { color: var(--warning); background: var(--warning-surface); }
+.rv-tag--danger { color: var(--danger); background: var(--danger-surface); }
+.rv-tag--neutral { color: var(--ink-muted); background: var(--surface-muted); }
