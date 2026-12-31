@@ -181,7 +181,11 @@ function AllergyDetail({ allergy, bundle, onJumpToSource, onJumpToRecord }: { al
 }
 
 export function AllergiesView({ bundle, selectedId, onSelect, onJumpToSource, onJumpToRecord }: Props) {
-  const [activeTab, setActiveTab] = useState<'active' | 'resolved'>('active')
+  // Open on the tab holding the selected record, if arriving with one.
+  const [activeTab, setActiveTab] = useState<'active' | 'resolved'>(() => {
+    const selected = bundle.allergies.find(a => a.id === selectedId)
+    return selected && selected.status !== 'active' ? 'resolved' : 'active'
+  })
   const [searchQuery, setSearchQuery] = useState('')
   const { allergies } = bundle
   const trimmedQuery = searchQuery.trim().toLowerCase()

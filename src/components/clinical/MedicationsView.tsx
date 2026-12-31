@@ -1,4 +1,4 @@
-import { useState, Fragment } from 'react'
+import { useState, useEffect, useRef, Fragment } from 'react'
 import type { GpConnectMedication, GpConnectBundle } from '../../fhir/types'
 import { ReferencedResources } from './ReferencedResources'
 import { ReferencedBy } from './ReferencedBy'
@@ -9,6 +9,7 @@ import { type DomainId } from './domains'
 import { InfoHint } from '../../onboarding/InfoHint'
 import { SearchFilterBox } from './SearchFilterBox'
 import { NotForPfsBadge, DegradedTermText, CodeStatusBadge } from './DomainTable'
+import { ViewFhirLink } from './ViewFhirLink'
 
 function medicationSearchText(med: GpConnectMedication): string {
   return [
@@ -76,6 +77,12 @@ function MedicationRow({ med, record, selected, selectedIssueId, onSelect, onSel
   showNotForPfsColumn?: boolean
 }) {
   const expanded = !!selected
+  // Bring a medication that arrives already selected into view (e.g. "View FHIR").
+  const rowRef = useRef<HTMLTableRowElement>(null)
+  useEffect(() => {
+    if (selected) rowRef.current?.scrollIntoView({ block: 'center' })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const [showDetail, setShowDetail] = useState(false)
   const [detailIssueId, setDetailIssueId] = useState<string | null>(null)
   const [openResourceId, setOpenResourceId] = useState<string | null>(null)
@@ -111,6 +118,7 @@ function MedicationRow({ med, record, selected, selectedIssueId, onSelect, onSel
     <>
       {/* Summary row */}
       <tr
+        ref={rowRef}
         className={`border-b border-nhs-grey-5 cursor-pointer transition-colors ${selected ? 'bg-blue-100 hover:bg-blue-100' : 'hover:bg-blue-50'}`}
         onClick={() => onSelect?.(med.id)}
       >
@@ -119,6 +127,7 @@ function MedicationRow({ med, record, selected, selectedIssueId, onSelect, onSel
             <DegradedTermText id={med.id} text={med.drugName} />
             <CodeStatusBadge status={med.snomedCode ? record.snomedStatus?.[med.snomedCode] : undefined} />
           </div>
+          {selected && <ViewFhirLink id={med.id} />}
         </td>
         <td className="py-2.5 px-3 text-sm text-nhs-grey-2">
           {med.dosageInstruction ?? [med.dose, med.frequency].filter(Boolean).join(' · ') ?? '—'}
@@ -523,7 +532,10 @@ export function MedicationsView({ record, selectedId, selectedIssueId, onSelect,
 
   const visibleTabs = TAB_DEFS.filter(t => t.id !== 'other' || counts.other.length > 0)
   const defaultTab = visibleTabs.find(t => counts[t.id].length > 0)?.id ?? 'acute'
-  const [activeTab, setActiveTab] = useState<MedTab>(defaultTab)
+  // Open on the tab holding the selected record, if arriving with one.
+  const initialSelected = record.medications.find(m => m.id === selectedId)
+  const [activeTab, setActiveTab] = useState<MedTab>(() =>
+    initialSelected ? (isPast(initialSelected) ? 'past' : getPrescriptionTab(initialSelected)) : defaultTab)
 
   const activeMeds = counts[activeTab]
   const activeTabDef = TAB_DEFS.find(t => t.id === activeTab)!
@@ -536,7 +548,8 @@ export function MedicationsView({ record, selectedId, selectedIssueId, onSelect,
   const pastGroups = PAST_GROUP_ORDER
     .map(groupId => ({ groupId, meds: activeMeds.filter(m => getPrescriptionTab(m) === groupId) }))
     .filter(g => g.meds.length > 0)
-  const [pastSubTab, setPastSubTab] = useState<MedTab | null>(null)
+  const [pastSubTab, setPastSubTab] = useState<MedTab | null>(() =>
+    initialSelected && isPast(initialSelected) ? getPrescriptionTab(initialSelected) : null)
   const effectivePastSubTab = pastGroups.find(g => g.groupId === pastSubTab)?.groupId ?? pastGroups[0]?.groupId ?? null
 
   const renderTable = (meds: GpConnectMedication[]) => (

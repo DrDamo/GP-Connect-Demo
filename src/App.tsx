@@ -82,6 +82,7 @@ function AppContent() {
   const [trainingPage, setTrainingPage] = useState<DomainId | null>(null)
   const [parseError, setParseError] = useState<string | null>(null)
   const [jumpToId, setJumpToId] = useState<string | null>(null)
+  const [jumpToRecord, setJumpToRecord] = useState<{ domain: DomainId; id: string } | null>(null)
   const [pasteText, setPasteText] = useState('')
   const [pendingSharedDraft, setPendingSharedDraft] = useState<DraftRecord | null>(null)
   const [pendingSharedDraftId, setPendingSharedDraftId] = useState<string | null>(null)
@@ -145,6 +146,11 @@ function AppContent() {
 
   const handleJumpToSource = useCallback((id: string) => {
     setJumpToId(id)
+    setTab('inspector')
+  }, [])
+
+  const handleViewRecordFhir = useCallback((domain: DomainId, id: string) => {
+    setJumpToRecord({ domain, id })
     setTab('inspector')
   }, [])
 
@@ -860,7 +866,7 @@ function AppContent() {
           <div className={`flex-1 min-h-0 ${tab === 'inspector' ? 'overflow-hidden' : 'overflow-auto'}`}>
             {tab === 'clinical' && (
               <div className="rounded-lg border border-nhs-grey-4 h-full overflow-hidden">
-                <ClinicalView record={loaded.record} onJumpToSource={handleJumpToSource} onOpenTraining={handleOpenTraining} />
+                <ClinicalView record={loaded.record} onJumpToSource={handleJumpToSource} onViewRecordFhir={handleViewRecordFhir} onOpenTraining={handleOpenTraining} />
               </div>
             )}
 
@@ -872,6 +878,8 @@ function AppContent() {
                   format={loaded.format}
                   jumpToId={jumpToId}
                   onJumpHandled={() => setJumpToId(null)}
+                  jumpToRecord={jumpToRecord}
+                  onRecordJumpHandled={() => setJumpToRecord(null)}
                   onOpenTraining={handleOpenTraining}
                   hasOriginalSource={!!loaded.originalSource}
                   showOriginalSource={showOriginalSource}
