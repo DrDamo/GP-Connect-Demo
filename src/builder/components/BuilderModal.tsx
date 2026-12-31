@@ -6,7 +6,7 @@ interface BuilderModalProps {
   onDone: () => void
   onCancel: () => void
   children: React.ReactNode
-  size?: 'md' | 'lg' | 'xl' | 'full'
+  size?: 'md' | 'lg' | 'xl' | 'wide' | 'full'
 }
 
 export function BuilderModal({ title, onDone, onCancel, children, size = 'lg' }: BuilderModalProps) {
@@ -45,8 +45,8 @@ export function BuilderModal({ title, onDone, onCancel, children, size = 'lg' }:
     return () => document.removeEventListener('keydown', handleKey)
   }, [])
 
-  const maxW = size === 'full' ? 'max-w-[92vw]' : size === 'xl' ? 'max-w-3xl' : size === 'md' ? 'max-w-lg' : 'max-w-2xl'
-  const bodyMaxH = size === 'full' ? 'max-h-[85vh]' : 'max-h-[70vh]'
+  const maxW = size === 'full' ? 'max-w-[92vw]' : size === 'wide' ? 'max-w-6xl' : size === 'xl' ? 'max-w-3xl' : size === 'md' ? 'max-w-lg' : 'max-w-2xl'
+  const bodyMaxH = size === 'full' || size === 'wide' ? 'max-h-[85vh]' : 'max-h-[70vh]'
 
   // Portalled to <body> — a modal opened from within another modal's content
   // (e.g. an issue editor opened from inside a medication editor) would

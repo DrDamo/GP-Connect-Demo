@@ -3,7 +3,7 @@ import { sendUpstreamError, UpstreamError } from '../errors.js'
 import { parseCodeList, parseLimit, isSctid, MAX_QUERY_LENGTH, SNOMED_SYSTEM } from '../validation.js'
 import { expandValueSet } from '../fhir/expand.js'
 import { lookupCode, validateCodesBatch, lookupStatusBatch, checkCodesBatch, looksLikeDescriptionId, resolveDescriptionIdToConcept } from '../fhir/lookup.js'
-import { snomedValueSetUrl, toSnomedResult, toSnomedDetail } from '../fhir/mappers.js'
+import { snomedValueSetUrl, snomedSubsetValueSetUrl, toSnomedResult, toSnomedDetail } from '../fhir/mappers.js'
 import { conceptTerms, conceptOfDescription } from '../fhir/reference.js'
 
 export const snomedRouter = Router()
@@ -14,6 +14,12 @@ snomedRouter.get('/search', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
   const limit = parseLimit(req.query.limit, 10)
   const semanticTag = typeof req.query.semantic_tag === 'string' ? req.query.semantic_tag : undefined
+  const subset = typeof req.query.subset === 'string' ? req.query.subset : undefined
+  const subsetUrl = subset ? snomedSubsetValueSetUrl(subset) : undefined
+  if (subset && !subsetUrl) {
+    res.status(400).json({ error: `Unknown subset: ${subset}` })
+    return
+  }
 
   if (q.length < 2) {
     res.json({ codes: [] })
@@ -25,7 +31,7 @@ snomedRouter.get('/search', async (req, res) => {
   }
 
   try {
-    const vsUrl = snomedValueSetUrl(semanticTag)
+    const vsUrl = subsetUrl ?? snomedValueSetUrl(semanticTag)
     const items = await expandValueSet(vsUrl, q, limit)
     res.json({ codes: items.map(toSnomedResult) })
   } catch (err) {

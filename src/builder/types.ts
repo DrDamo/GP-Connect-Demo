@@ -333,18 +333,63 @@ export interface DraftInvestigation {
   notForPfs?: boolean
 }
 
+/** A SNOMED CT term held in a repeating coded field: `term` alone is free text. */
+export interface DraftCodedTerm {
+  term?: string
+  code?: string
+}
+
+/** Referral priority: GPConnect-RequestPriority-1 (required binding). */
+export type ReferralPriority = 'routine' | 'urgent' | 'asap'
+
+/** CareConnect-GPC-ReferralRequest-1. status ('unknown') and intent ('order')
+ *  are fixed by the profile, so they are not held here. */
 export interface DraftReferral {
   _tempId: string
+  /** authoredOn */
   date?: string
-  recipientName?: string
-  priority?: 'routine' | 'urgent' | 'asap' | 'stat'
-  reason?: string
-  description?: string
+  /** Extension-GPConnect-ReferralRequestMethod-1: a CareConnect-ReferralRequestMethod-1 code */
+  method?: string
+  /** type: SNOMED CT */
+  typeTerm?: string
+  typeCode?: string
+  priority?: ReferralPriority
+  /** serviceRequested: SNOMED CT */
+  servicesRequested?: DraftCodedTerm[]
+  /** specialty: SNOMED CT */
+  specialtyTerm?: string
+  specialtyCode?: string
+  /** occurrenceDateTime, or occurrencePeriod when a start or end is given */
+  occurrenceDate?: string
+  occurrenceStart?: string
+  occurrenceEnd?: string
+  /** requester.agent: a practitioner, an organisation or the patient */
   requesterTempId?: string
-  status?: string
-  intent?: string
+  /** requester.onBehalfOf: an organisation, only with a practitioner agent */
+  onBehalfOfOrgTempId?: string
+  /** recipient: practitioners and organisations */
+  recipientTempIds?: string[]
+  /** recipient given by name only (a Reference with just a display) */
+  recipientName?: string
+  /** reasonCode: ReasonForReferralSnCT-1 (clinical findings and procedures) */
+  reasons?: DraftCodedTerm[]
+  description?: string
+  /** note.text, with its author and time */
   associatedText?: string
+  noteAuthorTempId?: string
+  noteDate?: string
+  /** basedOn: other referrals and diary entries (ProcedureRequest) */
+  basedOnTempIds?: string[]
+  /** replaces: other referrals */
+  replacesTempIds?: string[]
+  groupIdentifierSystem?: string
+  groupIdentifierValue?: string
+  groupIdentifierAssignerTempId?: string
+  /** supportingInfo: documents, investigations and coded data */
+  supportingInfoTempIds?: string[]
+  /** reasonReference, as well as the problems' related clinical content */
   linkedProblemTempIds?: string[]
+  /** context */
   linkedConsultationTempId?: string
   confidential?: boolean
   notForPfs?: boolean
