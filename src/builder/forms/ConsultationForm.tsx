@@ -28,6 +28,7 @@ import { AllergyCard, AllergyDisplayRow } from './AllergyForm'
 import { DocumentCard, DocumentDisplayRow } from './DocumentForm'
 import { InvestigationCard, InvestigationDisplayRow } from './InvestigationForm'
 import { ReferralCard, ReferralDisplayRow } from './ReferralForm'
+import { referralTitle } from '../recordRefs'
 import { DiaryEntryCard, DiaryEntryDisplayRow } from './DiaryEntryForm'
 import { MedicationCard, MedicationDisplayRow } from './MedicationForm'
 
@@ -452,7 +453,7 @@ function LinkedRefRow({
     }
     case 'referral': {
       const item = draft.referrals.find(r => r._tempId === linkedRef.tempId)
-      return item ? <ReferralDisplayRow referral={item} onEdit={onEdit} onDelete={onRemove} /> : null
+      return item ? <ReferralDisplayRow referral={item} draft={draft} onEdit={onEdit} onDelete={onRemove} /> : null
     }
   }
 }
@@ -525,7 +526,7 @@ function LinkedItemModal({
       const item = draft.referrals.find(r => r._tempId === tempId)
       if (!item) return null
       return (
-        <BuilderModal title={item.recipientName ? `Edit: ${item.recipientName}` : 'Add Referral'} onDone={onDone} onCancel={onCancel}>
+        <BuilderModal title={referralTitle(draft, item) ? `Edit: ${referralTitle(draft, item)}` : 'Add Referral'} onDone={onDone} onCancel={onCancel} size="wide">
           <ReferralCard referral={item} draft={draft} dispatch={dispatch} isModal />
         </BuilderModal>
       )

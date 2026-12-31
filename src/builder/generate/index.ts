@@ -115,7 +115,9 @@ export function buildBundle(draft: DraftRecord): fhir3.Bundle {
   const bundle: fhir3.Bundle = {
     resourceType: 'Bundle',
     type: 'collection',
-    entry: entries,
+    // GP Connect: suppliers must not output Bundle.entry.fullUrl. All references
+    // in the generated resources are relative (Type/id), so nothing depends on it.
+    entry: entries.map(e => { const out = { ...e }; delete out.fullUrl; return out }),
   }
   applyDescriptionIds(bundle, draft.snomedTerms)
   return bundle

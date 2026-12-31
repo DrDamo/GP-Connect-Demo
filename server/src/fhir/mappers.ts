@@ -41,6 +41,21 @@ const ECL_FOR_TAG: Record<string, string> = {
   allergy:    '<< 420134006',
 }
 
+// Named subsets narrower than a semantic tag, searched in place of one
+export const SNOMED_SUBSET_ECL: Record<string, string> = {
+  // ReferralRequest.type: Patient referral and its descendants (all procedures)
+  'referral-type':  '<< 3457005',
+  // ReferralRequest.specialty: Clinical speciality, plus Medical speciality,
+  // which the UK edition places beside it under Qualifier value (so
+  // Cardiology, Dermatology, … are not descendants of 394658006)
+  'specialty':      '<< 394658006 OR << 394733009',
+}
+
+export function snomedSubsetValueSetUrl(subset: string): string | undefined {
+  const ecl = SNOMED_SUBSET_ECL[subset]
+  return ecl ? `http://snomed.info/sct?fhir_vs=ecl/${ecl}` : undefined
+}
+
 // dm+d hierarchy roots within SNOMED CT UK edition
 const DMD_ECL: Record<'vmp' | 'amp', string> = {
   vmp: '<< 10363601000001109',

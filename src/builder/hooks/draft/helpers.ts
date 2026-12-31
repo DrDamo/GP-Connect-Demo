@@ -151,9 +151,34 @@ export function migrateDocument(doc: LegacyDraftDocument): DraftDocument {
   return { ...rest, indexedDate: date }
 }
 
+// Pre-profile referral shape: a free-text reason, a priority that could be
+// 'stat' (not in GPConnect-RequestPriority-1), and status/intent, which the
+// profile now fixes. The reason becomes the first reasonCode term; 'stat' is
+// dropped rather than guessed at.
+interface LegacyDraftReferral extends Omit<DraftReferral, 'priority'> {
+  reason?: string
+  priority?: string
+  status?: string
+  intent?: string
+}
+
+const REFERRAL_PRIORITIES = ['routine', 'urgent', 'asap']
+
+export function migrateReferral(ref: LegacyDraftReferral): DraftReferral {
+  const { reason, priority, ...rest } = ref
+  delete rest.status
+  delete rest.intent
+  return {
+    ...rest,
+    ...(priority && REFERRAL_PRIORITIES.includes(priority) ? { priority: priority as DraftReferral['priority'] } : {}),
+    ...(rest.reasons === undefined && reason ? { reasons: [{ term: reason }] } : {}),
+  }
+}
+
 export function migrateDraft(draft: DraftRecord): DraftRecord {
   return {
     ...draft,
+    referrals: (draft.referrals ?? []).map(ref => migrateReferral(ref as LegacyDraftReferral)),
     organisations: Array.isArray(draft.organisations) ? draft.organisations : [],
     investigations: (draft.investigations ?? []).map(inv => migrateInvestigation(inv as LegacyDraftInvestigation)),
     documents: (draft.documents ?? []).map(doc => migrateDocument(doc as LegacyDraftDocument)),

@@ -363,6 +363,12 @@ export function ProblemsView({ bundle, selectedId, onSelect, onJumpToSource, onJ
     onJumpToRecord?.('problems', targetId)
   }
 
+  // A child can also arrive already selected (e.g. "View FHIR"), so open its ancestors too.
+  const expandIds = useMemo(
+    () => [...forceExpandIds, ...(selectedId ? getAncestorIds(selectedId, byId) : [])],
+    [forceExpandIds, selectedId, byId],
+  )
+
   const filteredRoots = trimmedQuery
     ? rootProblems.filter(root => rootMatchesQuery(root, trimmedQuery, childrenMap))
     : rootProblems
@@ -404,19 +410,19 @@ export function ProblemsView({ bundle, selectedId, onSelect, onJumpToSource, onJ
         title="Active" description="Current ongoing problems"
         problems={active} columns={ACTIVE_COLUMNS}
         selectedId={selectedId} onSelect={onSelect} onJumpToSource={onJumpToSource} onJumpToRecord={onJumpToRecord}
-        onJumpToProblem={handleJumpToProblem} bundle={bundle} byId={byId} childrenMap={childrenMap} forceExpandIds={forceExpandIds}
+        onJumpToProblem={handleJumpToProblem} bundle={bundle} byId={byId} childrenMap={childrenMap} forceExpandIds={expandIds}
       />
       <ProblemSection
         title="Significant Past" description="Resolved problems of major clinical significance"
         problems={significantPast} columns={PAST_COLUMNS}
         selectedId={selectedId} onSelect={onSelect} onJumpToSource={onJumpToSource} onJumpToRecord={onJumpToRecord}
-        onJumpToProblem={handleJumpToProblem} bundle={bundle} byId={byId} childrenMap={childrenMap} forceExpandIds={forceExpandIds}
+        onJumpToProblem={handleJumpToProblem} bundle={bundle} byId={byId} childrenMap={childrenMap} forceExpandIds={expandIds}
       />
       <ProblemSection
         title="Minor Past" description="Resolved problems of minor clinical significance"
         problems={minorPast} columns={PAST_COLUMNS}
         selectedId={selectedId} onSelect={onSelect} onJumpToSource={onJumpToSource} onJumpToRecord={onJumpToRecord}
-        onJumpToProblem={handleJumpToProblem} bundle={bundle} byId={byId} childrenMap={childrenMap} forceExpandIds={forceExpandIds}
+        onJumpToProblem={handleJumpToProblem} bundle={bundle} byId={byId} childrenMap={childrenMap} forceExpandIds={expandIds}
       />
 
       {total === 0 && (

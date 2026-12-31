@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { DegradeOriginsContext } from './clinical/degradeContext'
+import { ViewFhirContext } from './clinical/viewFhirContext'
 import { degradeOriginsById } from '../fhir/degradeNote'
 import type { GpConnectBundle } from '../fhir/types'
 import { CodeMirrorView } from './CodeMirrorView'
@@ -41,6 +42,9 @@ interface Props {
   format: 'json' | 'xml'
   jumpToId?: string | null
   onJumpHandled?: () => void
+  /** A record to open and select, e.g. from the Clinical View's "View FHIR". */
+  jumpToRecord?: { domain: DomainId; id: string } | null
+  onRecordJumpHandled?: () => void
   onOpenTraining?: (domain: DomainId) => void
   /** Whether this bundle has a pre-degradation source to compare against. */
   hasOriginalSource?: boolean
@@ -58,7 +62,7 @@ function extractId(ref: string): string {
   return ref.split('/').pop() ?? ref
 }
 
-export function InspectorView({ record, source, format, jumpToId, onJumpHandled, onOpenTraining, hasOriginalSource, showOriginalSource, onToggleOriginalSource }: Props) {
+export function InspectorView({ record, source, format, jumpToId, onJumpHandled, jumpToRecord, onRecordJumpHandled, onOpenTraining, hasOriginalSource, showOriginalSource, onToggleOriginalSource }: Props) {
   const [activeDomain, setActiveDomain] = useState<DomainId>('problems')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null)
@@ -249,6 +253,15 @@ export function InspectorView({ record, source, format, jumpToId, onJumpHandled,
     }
   }, [lineIndex, scrollToLine])
 
+  // Back to the selected record's own FHIR after following a link elsewhere.
+  const handleViewFhir = () => {
+    setJumpedId(null)
+    // Clearing the issue re-runs the scroll-to-selection effect.
+    if (selectedIssueId) { setSelectedIssueId(null); return }
+    setCurrentSectionIdx(0)
+    if (sections.length > 0) scrollToLine(sections[0].start)
+  }
+
   const handleJumpToRecord = useCallback((domain: DomainId, id: string) => {
     jumpTargetIdRef.current = id
     setActiveDomain(domain)
@@ -260,6 +273,14 @@ export function InspectorView({ record, source, format, jumpToId, onJumpHandled,
       onJumpHandled?.()
     }
   }, [jumpToId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!jumpToRecord) return
+    // The domain-change effect only runs if the domain actually changes.
+    if (jumpToRecord.domain === activeDomain) setSelectedId(jumpToRecord.id)
+    else handleJumpToRecord(jumpToRecord.domain, jumpToRecord.id)
+    onRecordJumpHandled?.()
+  }, [jumpToRecord]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setCurrentSectionIdx(0)
@@ -452,6 +473,7 @@ export function InspectorView({ record, source, format, jumpToId, onJumpHandled,
               <DomainWarningBanner warning={domainWarnings[activeDomain]!} />
             )}
             <DegradeOriginsContext.Provider value={degradeOrigins}>
+            <ViewFhirContext.Provider value={handleViewFhir}>
             {activeDomain === 'medications' && (
               <MedicationsView
                 record={record}
@@ -508,6 +530,7 @@ export function InspectorView({ record, source, format, jumpToId, onJumpHandled,
                 onJumpToRecord={handleJumpToRecord}
               />
             )}
+            </ViewFhirContext.Provider>
             </DegradeOriginsContext.Provider>
           </div>
         </div>

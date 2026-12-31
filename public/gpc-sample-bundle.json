@@ -342,8 +342,7 @@
           }
         ],
         "id": "allergies-and-adverse-reactions"
-      },
-      "fullUrl": "urn:uuid:allergies-and-adverse-reactions"
+      }
     },
     {
       "resource": {
@@ -533,8 +532,7 @@
             }
           }
         ]
-      },
-      "fullUrl": "urn:uuid:ended-allergies"
+      }
     },
     {
       "resource": {
@@ -14127,8 +14125,7 @@
           }
         ],
         "id": "medications-and-medical-devices"
-      },
-      "fullUrl": "urn:uuid:medications-and-medical-devices"
+      }
     },
     {
       "resource": {
@@ -15490,8 +15487,7 @@
           }
         ],
         "id": "uncategorised-data"
-      },
-      "fullUrl": "urn:uuid:uncategorised-data"
+      }
     },
     {
       "resource": {
@@ -81387,8 +81383,7 @@
           }
         ],
         "id": "list-of-consultations"
-      },
-      "fullUrl": "urn:uuid:list-of-consultations"
+      }
     },
     {
       "resource": {
@@ -81460,8 +81455,7 @@
           }
         ],
         "id": "immunisations"
-      },
-      "fullUrl": "urn:uuid:immunisations"
+      }
     },
     {
       "resource": {
@@ -81518,8 +81512,7 @@
           }
         ],
         "id": "patient-recall-administration"
-      },
-      "fullUrl": "urn:uuid:patient-recall-administration"
+      }
     },
     {
       "resource": {
@@ -81761,8 +81754,7 @@
           }
         ],
         "id": "investigations-and-results"
-      },
-      "fullUrl": "urn:uuid:investigations-and-results"
+      }
     },
     {
       "resource": {
@@ -81914,8 +81906,7 @@
           }
         ],
         "id": "problems"
-      },
-      "fullUrl": "urn:uuid:problems"
+      }
     },
     {
       "resource": {

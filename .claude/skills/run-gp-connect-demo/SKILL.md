@@ -20,10 +20,10 @@ cd /home/drdamo/GP-Connect-Demo
 npm test                 # Vitest: src/**/*.test.ts (FHIR parsing layer)
 npm run lint             # 0 errors expected; ~14 existing set-state-in-effect warnings
 npm run build            # tsc -b + Vite build
-cd server && npm run build && DATABASE_URL=postgres://gpc:gpc@127.0.0.1:15499/gpc npm test   # needs the Postgres below
+cd server && npm run build && DATABASE_URL=postgres://gpc:gpc@127.0.0.1:15499/gpc_test npm test   # needs the Postgres below
 ```
 
-`server/test/api.test.ts` wipes and seeds the database it is given. Only point it at the throwaway container below.
+`server/test/api.test.ts` wipes and seeds the database it is given, so it refuses any name not ending in `_test`. In the throwaway container below, create one first: `docker exec gpc-pg-dev psql -U postgres -c "CREATE DATABASE gpc_test OWNER gpc"`.
 
 ## Run the app (agent path)
 
